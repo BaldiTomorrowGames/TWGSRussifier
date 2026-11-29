@@ -54,10 +54,9 @@ namespace TWGSRussifier.Patches
             [HarmonyPriority(Priority.Low)]
             private static void Postfix(Credits __instance)
             {
-                if (!initialized)
-                {
-                    __instance.StartCoroutine(InitializeLocalization(__instance));
-                }
+                // Сразу и при каждом входе в титры: раньше перевод ждал один кадр (мелькал английский текст),
+                // а флажок initialized не сбрасывался, и при втором входе титры оставались английскими.
+                ApplyLocalizationToAllCreditsObjects();
             }
 
             private static IEnumerator InitializeLocalization(Credits credits)

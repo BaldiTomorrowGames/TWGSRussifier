@@ -41,7 +41,7 @@ namespace TWGSRussifier
     public class TPPlugin : BaseUnityPlugin
     {
         public static TPPlugin Instance { get; private set; } = null!;
-        public static Dictionary<string, AudioClip> AllClips { get; private set; } = new Dictionary<string, AudioClip>();
+        public static Dictionary<string, AudioClip> AllClips { get; private set; } = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
         private Harmony? harmonyInstance = null!;
         private const string expectedGameVersion = "0.14.7";
 
@@ -121,7 +121,9 @@ namespace TWGSRussifier
                     SoundObject[] allSounds = Resources.FindObjectsOfTypeAll<SoundObject>();
                     foreach (SoundObject soundObject in allSounds)
                     {
-                        if (AllClips.TryGetValue(soundObject.name, out AudioClip newClip))
+                        // Файл может называться как звуковой объект или как его клип (Ben_Skip_Away / Ben_Skip_SkipAway).
+                        if (AllClips.TryGetValue(soundObject.name, out AudioClip newClip) ||
+                            (soundObject.soundClip != null && AllClips.TryGetValue(soundObject.soundClip.name, out newClip)))
                         {
                             soundObject.soundClip = newClip;
                             API.Logger.Info($"Звук '{soundObject.name}' заменен.");
