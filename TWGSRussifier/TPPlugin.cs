@@ -9,6 +9,7 @@ using System.Collections;
 using System.Linq;
 using System;
 using System.Collections.Generic;
+using TMPro;
 
 namespace TWGSRussifier
 {
@@ -20,6 +21,8 @@ namespace TWGSRussifier
         public IntVector2 size;
         public int fontSize;
         public Color color;
+        // Необязательно: имя игрового шрифта (например, COMIC_18_Pro). Пусто - шрифт плаката не меняется.
+        public string fontName = string.Empty;
     }
 
     [Serializable]
@@ -36,7 +39,7 @@ namespace TWGSRussifier
         public static TPPlugin Instance { get; private set; } = null!;
         public static Dictionary<string, AudioClip> AllClips { get; private set; } = new Dictionary<string, AudioClip>();
         private Harmony? harmonyInstance = null!;
-        private const string expectedGameVersion = "0.14.5";
+        private const string expectedGameVersion = "0.14.7";
 
         private static readonly string[] menuTextureNames =
         {
@@ -242,6 +245,7 @@ namespace TWGSRussifier
 
             API.Logger.Info("Начало обновления постеров...");
             PosterObject[] allPosters = Resources.FindObjectsOfTypeAll<PosterObject>();
+            TMP_FontAsset[] allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
             foreach (PosterObject poster in allPosters)
             {
                 string posterDataPath = Path.Combine(postersPath, poster.name, "PosterData.json");
@@ -263,6 +267,19 @@ namespace TWGSRussifier
                                 sourceData.size = new IntVector2(modifiedData.size.x, modifiedData.size.z);
                                 sourceData.fontSize = modifiedData.fontSize;
                                 sourceData.color = modifiedData.color;
+
+                                if (!string.IsNullOrEmpty(modifiedData.fontName))
+                                {
+                                    TMP_FontAsset? font = allFonts.FirstOrDefault(f => f != null && f.name == modifiedData.fontName);
+                                    if (font != null)
+                                    {
+                                        sourceData.font = font;
+                                    }
+                                    else
+                                    {
+                                        API.Logger.Warning($"Шрифт '{modifiedData.fontName}' для плаката {poster.name} не найден, оставлен исходный.");
+                                    }
+                                }
                             }
                         
                             API.Logger.Info($"Обновлен плакат: {poster.name} с локализованными данными");

@@ -1,8 +1,8 @@
 # TomorrowGames Baldi's Basics Plus Russifier
 
-![Версия](https://img.shields.io/badge/Версия-1.5.4-blue)
+![Версия](https://img.shields.io/badge/Версия-1.5.5-blue)
 ![Статус разработки](https://img.shields.io/badge/Статус-100%25-yellow)
-![Игра](https://img.shields.io/badge/Игра-Baldi's%20Basics%20Plus%200.14.5-green)
+![Игра](https://img.shields.io/badge/Игра-Baldi's%20Basics%20Plus%200.14.7-green)
 
 ## 📝 Описание
 
@@ -28,10 +28,10 @@
 
 ## ⚙️ Требования
 
-- [Baldi's Basics Plus](https://www.basicallygames.com/baldis-basics-plus) <sub><sup>(0.13.1)</sub></sup>
+- [Baldi's Basics Plus](https://www.basicallygames.com/baldis-basics-plus) <sub><sup>(0.14.7)</sub></sup>
 - [BepInEx](https://github.com/BepInEx/BepInEx/releases/latest) <sub><sup>(5.4.23.3+)</sub></sup>
-- [MTM101BaldAPI](https://gamebanana.com/mods/383711) <sub><sup>(8.1.0.0+)</sub></sup>
-- [CyrillicPlus](https://gamebanana.com/mods/524258) <sub><sup>(1.2.1)</sub></sup>
+- [MTM101BaldAPI](https://gamebanana.com/mods/383711) <sub><sup>(11.3.0.2+)</sub></sup>
+- [CyrillicPlus](https://gamebanana.com/mods/524258) <sub><sup>(1.3+)</sub></sup>
 
 ## 🛠 Для разработчиков
 
