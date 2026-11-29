@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TextCore;
 using UnityEngine.TextCore.LowLevel;
 
 namespace TWGSRussifier.API
@@ -71,6 +72,7 @@ namespace TWGSRussifier.API
                             font.hideFlags = HideFlags.HideAndDontSave;
                             font.TryAddCharacters(Characters);
                             if (font.atlasTexture != null) font.atlasTexture.filterMode = FilterMode.Point;
+                            SnapToPixels(font);
                             Logger.Info($"Создан шрифт {font.name} для плакатов.");
                         }
                     }
@@ -84,6 +86,44 @@ namespace TWGSRussifier.API
 
             generated[fontName] = font;
             return font;
+        }
+
+        /// <summary>
+        /// Растровый шрифт рисуется точка в точку, только если размеры и отступы букв - целые пиксели. Растеризатор
+        /// отдаёт их дробными, и тогда буква выходит на пиксель выше, ниже или вытянутой (так "д" получалась на
+        /// пиксель выше соседних, а "Б" - на пиксель ниже строки). Размер берётся из рисунка буквы в атласе.
+        /// </summary>
+        private static void SnapToPixels(TMP_FontAsset font)
+        {
+            foreach (Glyph glyph in font.glyphTable)
+            {
+                if (glyph == null) continue;
+                GlyphMetrics metrics = glyph.metrics;
+                int top = Mathf.RoundToInt(metrics.horizontalBearingY);
+                int bottom = top - Mathf.RoundToInt(metrics.height);
+                int extraRows = top - bottom - glyph.glyphRect.height;
+                // Шрифт называет высоту на пиксель-другой больше, чем высота рисунка буквы. Лишнее обычно сверху
+                // (буква по рисунку упирается в строку или в свой нижний выносной элемент). Исключение - буква, чей
+                // названный низ лишь чуть ниже строки ("Б"): её рисунок стоит на строке, лишнее снизу.
+                if (extraRows > 0 && !(bottom < 0 && bottom >= -extraRows))
+                {
+                    top -= extraRows;
+                }
+
+                metrics.width = glyph.glyphRect.width;
+                metrics.height = glyph.glyphRect.height;
+                metrics.horizontalBearingX = Mathf.Round(metrics.horizontalBearingX);
+                metrics.horizontalBearingY = top;
+                metrics.horizontalAdvance = Mathf.Round(metrics.horizontalAdvance);
+                glyph.metrics = metrics;
+            }
+
+            FaceInfo face = font.faceInfo;
+            face.lineHeight = Mathf.Round(face.lineHeight);
+            face.ascentLine = Mathf.Round(face.ascentLine);
+            face.descentLine = Mathf.Round(face.descentLine);
+            face.baseline = Mathf.Round(face.baseline);
+            font.faceInfo = face;
         }
 
         private static string BuildCharacters()
