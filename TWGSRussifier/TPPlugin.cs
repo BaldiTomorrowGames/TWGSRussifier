@@ -21,8 +21,12 @@ namespace TWGSRussifier
         public IntVector2 size;
         public int fontSize;
         public Color color;
-        // Необязательно: имя игрового шрифта (например, COMIC_18_Pro). Пусто - шрифт плаката не меняется.
+        // Необязательно: имя игрового шрифта (например, COMIC_18_Pro) или "CyrillicPlus:ComicSansBold:15" -
+        // шрифт, запечённый в нужном размере (см. PosterFonts). Пусто - шрифт плаката не меняется.
         public string fontName = string.Empty;
+        // Необязательно: шрифт игры и размер на случай, если fontName получить не удалось.
+        public string fallbackFontName = string.Empty;
+        public int fallbackFontSize;
     }
 
     [Serializable]
@@ -270,14 +274,22 @@ namespace TWGSRussifier
 
                                 if (!string.IsNullOrEmpty(modifiedData.fontName))
                                 {
-                                    TMP_FontAsset? font = allFonts.FirstOrDefault(f => f != null && f.name == modifiedData.fontName);
+                                    TMP_FontAsset? font = PosterFonts.Resolve(modifiedData.fontName, allFonts);
                                     if (font != null)
                                     {
                                         sourceData.font = font;
                                     }
                                     else
                                     {
-                                        API.Logger.Warning($"Шрифт '{modifiedData.fontName}' для плаката {poster.name} не найден, оставлен исходный.");
+                                        // Запасной вариант (например, CyrillicPlus старее 1.3 и не может запечь шрифт).
+                                        TMP_FontAsset? fallback = PosterFonts.Resolve(modifiedData.fallbackFontName, allFonts);
+                                        if (fallback != null)
+                                        {
+                                            sourceData.font = fallback;
+                                            if (modifiedData.fallbackFontSize > 0) sourceData.fontSize = modifiedData.fallbackFontSize;
+                                        }
+                                        API.Logger.Warning($"Шрифт '{modifiedData.fontName}' для плаката {poster.name} не найден, " +
+                                            (fallback != null ? $"взят запасной '{fallback.name}'." : "оставлен исходный."));
                                     }
                                 }
                             }
