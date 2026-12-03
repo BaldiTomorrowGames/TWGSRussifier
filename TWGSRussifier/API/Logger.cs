@@ -30,7 +30,7 @@ namespace TWGSRussifier.API
             if (VerboseEnabled) Write(LogLevel.Info, message);
         }
 
-        /// <summary>Info message written whatever the config says (developer tools only).</summary>
+        /// <summary>Info message written whatever the config says (short summaries and developer tools only).</summary>
         public static void ForceInfo(string message)
         {
             Write(LogLevel.Info, message);

@@ -1,12 +1,11 @@
 using HarmonyLib;
 using UnityEngine;
-using TMPro;
 using System.Collections;
-// using TWGSRussifier.Runtime;
-using TWGSRussifier.API;
 
 namespace TWGSRussifier.Patches
 {
+    // The tutorial's sounds are replaced by the resource service when the scene loads; this patch only adds the
+    // localizer of the tutorial's default canvas text.
     [HarmonyPatch(typeof(TutorialGameManager), "BeginPlay")]
     public static class TutorialPatch
     {
@@ -20,21 +19,6 @@ namespace TWGSRussifier.Patches
         {
             yield return new WaitForSeconds(0.5f);
 
-            if (ConfigManager.AreSoundsEnabled())
-            {
-                SoundObject[] allSounds = Resources.FindObjectsOfTypeAll<SoundObject>();
-                foreach (SoundObject soundObject in allSounds)
-                {
-                    if (TPPlugin.AllClips.TryGetValue(soundObject.name, out AudioClip newClip))
-                    {
-                        if (soundObject.soundClip != newClip)
-                        {
-                            soundObject.soundClip = newClip;
-                        }
-                    }
-                }
-            }
-            
             GameObject tutorialManager = GameObject.Find("TutorialGameManager(Clone)");
             if (tutorialManager != null)
             {
@@ -51,4 +35,4 @@ namespace TWGSRussifier.Patches
             }
         }
     }
-} 
+}

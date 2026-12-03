@@ -41,17 +41,8 @@ namespace TWGSRussifier
     public class TPPlugin : BaseUnityPlugin
     {
         public static TPPlugin Instance { get; private set; } = null!;
-        public static Dictionary<string, AudioClip> AllClips { get; private set; } = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
         private Harmony? harmonyInstance = null!;
         private const string expectedGameVersion = "0.14.7";
-
-        private static readonly string[] menuTextureNames =
-        {
-            "About_Lit", "About_Unlit",
-            "Options_Lit", "Options_Unlit",
-            "Play_Lit", "Play_Unlit",
-            "TempMenu_Low"
-        };
 
         void Awake()
         {
@@ -82,8 +73,6 @@ namespace TWGSRussifier
             }
 
             LoadingEvents.RegisterOnAssetsLoaded(Info, OnAssetsLoaded(), LoadingEventOrder.Post);
-            
-            gameObject.AddComponent<MenuTextureManager>();
         }
 
         private IEnumerator OnAssetsLoaded()
@@ -98,53 +87,10 @@ namespace TWGSRussifier
 
             string modPath = AssetLoader.GetModPath(this);
 
-            yield return "Загрузка текстур...";
-            ApplyAllTextures();
-
-            yield return "Загрузка звуков...";
-            if (ConfigManager.AreSoundsEnabled())
+            // Textures and sounds: two steps. A later language switch skips this one call in English mode.
+            foreach (string step in ResourceService.LoadAndApply(modPath))
             {
-                string audiosPath = Path.Combine(modPath, "Audios");
-                if (!Directory.Exists(audiosPath))
-                {
-                    API.Logger.Warning($"Audio folder not found: {audiosPath}. Sounds are not replaced.");
-                }
-                else
-                {
-                    API.Logger.Info($"Caching and replacing sounds from {audiosPath}");
-
-                    string[] audioFiles = Directory.GetFiles(audiosPath, "*.wav").Concat(Directory.GetFiles(audiosPath, "*.ogg")).ToArray();
-                    foreach (string audioFile in audioFiles)
-                    {
-                        string clipName = Path.GetFileNameWithoutExtension(audioFile);
-                        if (!AllClips.ContainsKey(clipName))
-                        {
-                            AudioClip newClip = AssetLoader.AudioClipFromFile(audioFile);
-                            if (newClip)
-                            {
-                                newClip.name = clipName;
-                                AllClips.Add(clipName, newClip);
-                                API.Logger.Info($"Audio clip '{clipName}' cached.");
-                            }
-                            else
-                            {
-                                API.Logger.Warning($"Audio file could not be loaded: {audioFile}");
-                            }
-                        }
-                    }
-
-                    SoundObject[] allSounds = Resources.FindObjectsOfTypeAll<SoundObject>();
-                    foreach (SoundObject soundObject in allSounds)
-                    {
-                        // A file may be named after the sound object or after its clip (Ben_Skip_Away / Ben_Skip_SkipAway).
-                        if (AllClips.TryGetValue(soundObject.name, out AudioClip newClip) ||
-                            (soundObject.soundClip != null && AllClips.TryGetValue(soundObject.soundClip.name, out newClip)))
-                        {
-                            soundObject.soundClip = newClip;
-                            API.Logger.Info($"Sound '{soundObject.name}' replaced.");
-                        }
-                    }
-                }
+                yield return step;
             }
 
             yield return "Обновление плакатов...";
@@ -160,112 +106,6 @@ namespace TWGSRussifier
 #endif
 
             API.Logger.Info("Mod resources loaded.");
-        }
-
-        public void ApplyMenuTextures()
-        {
-            if (!ConfigManager.AreTexturesEnabled()) return;
-
-            string modPath = AssetLoader.GetModPath(this);
-            string texturesPath = Path.Combine(modPath, "Textures");
-
-            if (Directory.Exists(texturesPath))
-            {
-                API.Logger.Info("Applying the main-menu textures again...");
-                Texture2D[] allGameTextures = Resources.FindObjectsOfTypeAll<Texture2D>();
-                foreach (string textureName in menuTextureNames)
-                {
-                    Texture2D originalTexture = allGameTextures.FirstOrDefault(t => t.name == textureName);
-                    if (originalTexture != null)
-                    {
-                        string textureFile = Path.Combine(texturesPath, textureName + ".png");
-                        if (File.Exists(textureFile))
-                        {
-                            try
-                            {
-                                Texture2D newTexture = AssetLoader.TextureFromFile(textureFile);
-                                if (newTexture != null)
-                                {
-                                    if (originalTexture.width != newTexture.width || originalTexture.height != newTexture.height)
-                                    {
-                                        API.Logger.Warning($"Texture '{textureName}' not replaced: the file is {newTexture.width}x{newTexture.height}, the game's texture is {originalTexture.width}x{originalTexture.height}.");
-                                        continue;
-                                    }
-
-                                    newTexture = AssetLoader.AttemptConvertTo(newTexture, originalTexture.format);
-                                    AssetLoader.ReplaceTexture(originalTexture, newTexture);
-                                }
-                                else
-                                {
-                                    API.Logger.Warning($"Texture file could not be loaded: {textureFile}");
-                                }
-                            }
-                            catch (Exception e)
-                            {
-                                API.Logger.Error($"Main-menu texture '{textureName}' could not be replaced from {textureFile}.", e);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        public void ApplyAllTextures()
-        {
-            if (!ConfigManager.AreTexturesEnabled()) return;
-
-            string modPath = AssetLoader.GetModPath(this);
-            string texturesPath = Path.Combine(modPath, "Textures");
-
-            if (Directory.Exists(texturesPath))
-            {
-                API.Logger.Info($"Replacing textures from {texturesPath}");
-                
-                Texture2D[] allGameTextures = Resources.FindObjectsOfTypeAll<Texture2D>();
-                string[] textureFiles = Directory.GetFiles(texturesPath, "*.png", SearchOption.AllDirectories);
-
-                foreach (string textureFile in textureFiles)
-                {
-                    string textureName = Path.GetFileNameWithoutExtension(textureFile);
-                    Texture2D originalTexture = allGameTextures.FirstOrDefault(t => t.name == textureName);
-
-                    if (originalTexture != null)
-                    {
-                        try
-                        {
-                            Texture2D newTexture = AssetLoader.TextureFromFile(textureFile);
-                            if (newTexture != null)
-                            {
-                                if (originalTexture.width != newTexture.width || originalTexture.height != newTexture.height)
-                                {
-                                    API.Logger.Warning($"Texture '{textureName}' not replaced: the file is {newTexture.width}x{newTexture.height}, the game's texture is {originalTexture.width}x{originalTexture.height}.");
-                                    continue;
-                                }
-
-                                newTexture = AssetLoader.AttemptConvertTo(newTexture, originalTexture.format);
-                                AssetLoader.ReplaceTexture(originalTexture, newTexture);
-                                API.Logger.Info($"Texture '{textureName}' replaced.");
-                            }
-                            else
-                            {
-                                API.Logger.Warning($"Texture file could not be loaded: {textureFile}");
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            API.Logger.Error($"Texture '{textureName}' could not be replaced from {textureFile}.", e);
-                        }
-                    }
-                    else
-                    {
-                        API.Logger.Warning($"No game texture named '{textureName}' for the file {textureFile}");
-                    }
-                }
-            }
-            else
-            {
-                API.Logger.Warning($"Texture folder not found: {texturesPath}. Textures are not replaced.");
-            }
         }
 
         private void UpdatePosters(string modPath)
