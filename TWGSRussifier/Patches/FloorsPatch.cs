@@ -63,7 +63,7 @@ namespace TWGSRussifier.Patches
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"TWGS Russifier: Failed to get CurrentLevel from BBTimes via reflection: {e.Message}");
+                    API.Logger.Warning($"BBTimes is installed, but its BBTimesManager.CurrentLevel could not be read; the floor title is not translated. {e.GetType().Name}: {e.Message}");
                 }
 
                 return true;

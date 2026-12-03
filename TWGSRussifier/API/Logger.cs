@@ -1,96 +1,72 @@
 using System;
-using System.Diagnostics;
-using BepInEx;
-using UnityEngine;
+using BepInEx.Logging;
 
 namespace TWGSRussifier.API
 {
+    /// <summary>
+    /// The mod's log, written to the BepInEx log (LogOutput.log).
+    /// Warnings and errors are always written. Debug and info messages only when "Enable Logging" is on in the config.
+    /// Messages are in English and name what they are about (file, object, key), so no caller lookup is needed.
+    /// </summary>
     public static class Logger
     {
-        private static BepInEx.Logging.ManualLogSource _bepLogger = null!;
+        private static ManualLogSource? _log;
 
-        public static void Init(BepInEx.Logging.ManualLogSource logger)
+        public static void Init(ManualLogSource log)
         {
-            _bepLogger = logger;
+            _log = log;
         }
 
-        private static string FormatMessage(string level, string message)
-        {
-            var frame = new StackFrame(2, false);
-            var method = frame.GetMethod();
-            string className = method?.DeclaringType?.Name ?? "UnknownClass";
-            string methodName = method?.Name ?? "UnknownMethod";
-            string time = DateTime.Now.ToString("HH:mm:ss.fff");
-            return $"[{time}] [{level}] [{className}.{methodName}] {message}";
-        }
+        /// <summary>True when the verbose (debug/info) messages are written.</summary>
+        public static bool VerboseEnabled => ConfigManager.EnableLogging != null && ConfigManager.EnableLogging.Value;
 
         public static void Debug(string message)
         {
-            if (!IsLoggingEnabled()) return;
-            
-            string msg = FormatMessage("DEBUG", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Debug, msg);
-            else
-                UnityEngine.Debug.Log(msg);
+            if (VerboseEnabled) Write(LogLevel.Debug, message);
         }
 
         public static void Info(string message)
         {
-            if (!IsLoggingEnabled()) return;
-            
-            string msg = FormatMessage("INFO", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Info, msg);
-            else
-                UnityEngine.Debug.Log(msg);
+            if (VerboseEnabled) Write(LogLevel.Info, message);
+        }
+
+        /// <summary>Info message written whatever the config says (developer tools only).</summary>
+        public static void ForceInfo(string message)
+        {
+            Write(LogLevel.Info, message);
         }
 
         public static void Warning(string message)
         {
-            if (!IsLoggingEnabled()) return;
-            
-            string msg = FormatMessage("WARNING", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Warning, msg);
-            else
-                UnityEngine.Debug.LogWarning(msg);
+            Write(LogLevel.Warning, message);
         }
 
         public static void Error(string message)
         {
-            if (!IsLoggingEnabled()) return;
-            
-            string msg = FormatMessage("ERROR", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Error, msg);
-            else
-                UnityEngine.Debug.LogError(msg);
+            Write(LogLevel.Error, message);
         }
 
-        public static void ForceInfo(string message)
+        /// <summary>Error with the exception's type, message and stack trace.</summary>
+        public static void Error(string message, Exception exception)
         {
-            string msg = FormatMessage("INFO", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Info, msg);
-            else
-                UnityEngine.Debug.Log(msg);
+            Write(LogLevel.Error, message + Environment.NewLine + exception);
         }
 
-        public static void ForceWarning(string message)
+        private static void Write(LogLevel level, string message)
         {
-            string msg = FormatMessage("WARNING", message);
-            if (_bepLogger != null)
-                _bepLogger.Log(BepInEx.Logging.LogLevel.Warning, msg);
-            else
-                UnityEngine.Debug.LogWarning(msg);
-        }
-        
-        private static bool IsLoggingEnabled()
-        {
-            if (ConfigManager.EnableLogging == null) return true;
-            
-            return ConfigManager.IsLoggingEnabled();
+            if (_log != null)
+            {
+                _log.Log(level, message);
+                return;
+            }
+
+            // Before Init (should not happen): Unity's own log still records it.
+            switch (level)
+            {
+                case LogLevel.Error: UnityEngine.Debug.LogError("[TWGSRussifier] " + message); break;
+                case LogLevel.Warning: UnityEngine.Debug.LogWarning("[TWGSRussifier] " + message); break;
+                default: UnityEngine.Debug.Log("[TWGSRussifier] " + message); break;
+            }
         }
     }
-} 
+}

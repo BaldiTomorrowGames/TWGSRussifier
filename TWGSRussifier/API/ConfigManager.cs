@@ -21,7 +21,7 @@ namespace TWGSRussifier.API
             
             EnableTextures = plugin.Config.Bind("General", "Enable Textures", true, "Enable or disable texture replacement.");
             EnableSounds = plugin.Config.Bind("General", "Enable Sounds", true, "Enable or disable sound replacement.");
-            EnableLogging = plugin.Config.Bind("General", "Enable Logging", false, "Enable or disable logging.");
+            EnableLogging = plugin.Config.Bind("General", "Enable Logging", false, "Write detailed messages to the BepInEx log. Warnings and errors are always written.");
 #if DEBUG
             EnableDevMode = plugin.Config.Bind("Development", "Enable Dev Mode", false, "Enable development mode (scans and exports new posters). DISABLE FOR RELEASE!");
 #endif

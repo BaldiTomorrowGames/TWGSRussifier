@@ -32,7 +32,7 @@ namespace TWGSRussifier.API
         {
             if (scene.name == "MainMenu")
             {
-                API.Logger.Info("Главное меню загружено, повторное применение текстур...");
+                API.Logger.Info("Main menu loaded; applying its textures again.");
                 TPPlugin.Instance.ApplyMenuTextures();
             }
         }

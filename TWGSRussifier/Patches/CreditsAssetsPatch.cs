@@ -42,7 +42,7 @@ namespace TWGSRussifier.Patches
                 Texture2D newTexture = AssetLoader.TextureFromFile(filePath);
                 if (newTexture == null)
                 {
-                    API.Logger.Warning($"Не удалось загрузить текстуру из {filePath}");
+                    API.Logger.Warning($"Credits texture file could not be loaded: {filePath}");
                     return;
                 }
 
@@ -60,7 +60,7 @@ namespace TWGSRussifier.Patches
             }
             catch (System.Exception ex)
             {
-                API.Logger.Error($"Ошибка замены текстуры в титрах: {ex}");
+                API.Logger.Error($"Credits texture '{textureName}' could not be replaced.", ex);
             }
         }
     }

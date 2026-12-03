@@ -1,20 +1,19 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 
 namespace TWGSRussifier.API
 {
 #if DEBUG
+    /// <summary>Developer tool (DEBUG builds, dev mode on): writes PosterData.json for posters that have none yet.</summary>
     public static class PosterScanner
     {
-        /// <param name="modPath">Путь к папке мода</param>
+        /// <param name="modPath">The mod's data folder.</param>
         public static void ScanAndExportNewPosters(string modPath)
         {
             if (!ConfigManager.IsDevModeEnabled())
             {
-                Logger.Debug("Режим разработчика отключен, сканирование постеров пропущено.");
+                Logger.Debug("Dev mode is off; poster scan skipped.");
                 return;
             }
 
@@ -22,15 +21,12 @@ namespace TWGSRussifier.API
             if (!Directory.Exists(postersPath))
             {
                 Directory.CreateDirectory(postersPath);
-                Logger.ForceInfo($"[DEV MODE] Создана папка для постеров: {postersPath}");
+                Logger.ForceInfo($"[DEV MODE] Created the poster folder {postersPath}");
             }
 
-            Logger.ForceInfo("=== НАЧАЛО СКАНИРОВАНИЯ ПОСТЕРОВ (DEV MODE) ===");
-            Logger.ForceInfo($"Сканирование игровых ресурсов...");
-            
+            Logger.ForceInfo("=== POSTER SCAN (DEV MODE) ===");
             PosterObject[] allPosters = Resources.FindObjectsOfTypeAll<PosterObject>();
-            Logger.ForceInfo($"Найдено постеров в игре: {allPosters.Length}");
-            Logger.ForceInfo($"Проверка папки: {postersPath}");
+            Logger.ForceInfo($"Posters in the game: {allPosters.Length}; folder: {postersPath}");
             Logger.ForceInfo("---");
 
             int newPostersCount = 0;
@@ -44,26 +40,19 @@ namespace TWGSRussifier.API
                     string posterFolderPath = Path.Combine(postersPath, poster.name);
                     string posterDataPath = Path.Combine(posterFolderPath, "PosterData.json");
 
-                    Logger.ForceInfo($"Проверка постера: {poster.name}");
-                    
                     if (File.Exists(posterDataPath))
                     {
                         existingPostersCount++;
-                        Logger.ForceInfo($"  └─ Статус: УЖЕ СУЩЕСТВУЕТ");
                         continue;
                     }
 
                     newPostersCount++;
-                    Logger.ForceInfo($"  └─ Статус: [НОВЫЙ ПОСТЕР]");
-                    
+                    Logger.ForceInfo($"New poster: {poster.name}");
+
                     if (!Directory.Exists(posterFolderPath))
                     {
                         Directory.CreateDirectory(posterFolderPath);
-                        Logger.ForceInfo($"  └─ [СОЗДАНА ПАПКА]: {posterFolderPath}");
-                    }
-                    else
-                    {
-                        Logger.ForceInfo($"  └─ Папка уже существует: {posterFolderPath}");
+                        Logger.ForceInfo($"  created folder {posterFolderPath}");
                     }
 
                     ExportPosterData(poster, posterDataPath);
@@ -73,33 +62,25 @@ namespace TWGSRussifier.API
                 catch (Exception ex)
                 {
                     errorCount++;
-                    Logger.ForceWarning($"  └─ [ОШИБКА] при обработке постера '{poster.name}': {ex.Message}");
-                    Logger.ForceInfo("---");
+                    Logger.Error($"[DEV MODE] Poster '{poster.name}' could not be exported.", ex);
                 }
             }
 
-            Logger.ForceInfo("=== СКАНИРОВАНИЕ ПОСТЕРОВ ЗАВЕРШЕНО ===");
-            Logger.ForceInfo($"Итоги сканирования:");
-            Logger.ForceInfo($"  Всего постеров в игре: {allPosters.Length}");
-            Logger.ForceInfo($"  Уже существующих: {existingPostersCount}");
-            Logger.ForceInfo($"  Новых найдено: {newPostersCount}");
-            
+            Logger.ForceInfo("=== POSTER SCAN DONE ===");
+            Logger.ForceInfo($"Posters in the game: {allPosters.Length}, already exported: {existingPostersCount}, new: {newPostersCount}");
+
             if (errorCount > 0)
             {
-                Logger.ForceWarning($"  Ошибок при обработке: {errorCount}");
+                Logger.Warning($"[DEV MODE] Poster scan errors: {errorCount}");
             }
 
             if (newPostersCount > 0)
             {
-                Logger.ForceInfo("");
-                Logger.ForceWarning("!!! ВНИМАНИЕ !!!");
-                Logger.ForceWarning($"Найдено НОВЫХ постеров: {newPostersCount}");
-                Logger.ForceWarning("Проверьте папку PosterFiles и добавьте переводы!");
-                Logger.ForceWarning("После добавления переводов отключите Dev Mode в конфиге!");
+                Logger.Warning($"[DEV MODE] {newPostersCount} new posters exported. Translate them in PosterFiles, then turn dev mode off in the config.");
             }
             else
             {
-                Logger.ForceInfo("Новых постеров не обнаружено. Все постеры уже добавлены.");
+                Logger.ForceInfo("No new posters.");
             }
         }
 
@@ -109,7 +90,6 @@ namespace TWGSRussifier.API
 
             if (poster.textData != null && poster.textData.Length > 0)
             {
-                Logger.ForceInfo($"  └─ Экспорт данных постера...");
                 foreach (var textData in poster.textData)
                 {
                     PosterTextData exportData = new PosterTextData
@@ -120,34 +100,26 @@ namespace TWGSRussifier.API
                         fontSize = textData.fontSize,
                         color = textData.color
                     };
-                    
+
                     posterTable.items.Add(exportData);
                 }
             }
 
             string json = JsonUtility.ToJson(posterTable, true);
             File.WriteAllText(outputPath, json);
-            
-            Logger.ForceInfo($"  └─ [СОЗДАН JSON]: PosterData.json");
-            Logger.ForceInfo($"     Текстовых элементов: {posterTable.items.Count}");
-            Logger.ForceInfo($"     Полный путь: {outputPath}");
+
+            Logger.ForceInfo($"  wrote {outputPath} ({posterTable.items.Count} text items)");
         }
 
         private static void LogPosterDetails(PosterObject poster)
         {
-            Logger.ForceInfo($"  └─ Детали постера:");
-            Logger.ForceInfo($"     Текстовых элементов: {poster.textData?.Length ?? 0}");
-            
-            if (poster.textData != null && poster.textData.Length > 0)
+            if (poster.textData == null) return;
+            for (int i = 0; i < poster.textData.Length; i++)
             {
-                for (int i = 0; i < poster.textData.Length; i++)
-                {
-                    var textData = poster.textData[i];
-                    Logger.Debug($"     Элемент {i}: Key='{textData.textKey}', FontSize={textData.fontSize}, Pos=({textData.position.x}, {textData.position.z})");
-                }
+                var textData = poster.textData[i];
+                Logger.Debug($"  item {i}: key='{textData.textKey}', fontSize={textData.fontSize}, pos=({textData.position.x}, {textData.position.z})");
             }
         }
     }
 #endif
 }
-

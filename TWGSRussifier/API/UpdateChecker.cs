@@ -10,7 +10,7 @@ namespace TWGSRussifier.API
     {
         private const string RepoOwner = "BaldiTomorrowGames";
         private const string RepoName = "TWGSRussifier";
-        private const string UpdateUrl = "https://gamebanana.com/mods/updates/597541"; 
+        private const string UpdateUrl = "https://gamebanana.com/mods/updates/597541";
 
         public static bool IsUpdateAvailable { get; private set; } = false;
         public static string LatestVersionString { get; private set; } = string.Empty;
@@ -23,76 +23,58 @@ namespace TWGSRussifier.API
 
         public static async Task CheckForUpdates()
         {
-            IsUpdateAvailable = false; 
+            IsUpdateAvailable = false;
             LatestVersionString = string.Empty;
             CurrentVersionString = RussifierTemp.ModVersion;
 
+            string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
             try
             {
                 using (HttpClient client = new HttpClient())
                 {
                     client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("TWGSRussifierUpdateChecker", "1.0"));
-                    
-                    string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
+
                     HttpResponseMessage response = await client.GetAsync(url);
-
-                    if (response.IsSuccessStatusCode)
+                    if (!response.IsSuccessStatusCode)
                     {
-                        string jsonResponse = await response.Content.ReadAsStringAsync();
-                        
-                        Regex tagRegex = new Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                        Match match = tagRegex.Match(jsonResponse);
-                        
-                        if (match.Success && match.Groups.Count >= 2)
-                        {
-                            string latestVersionTag = match.Groups[1].Value;
-                            
-                            if (!string.IsNullOrEmpty(latestVersionTag))
-                            {
-                              //  Logger.Info($"Последняя версия на GitHub ({RepoOwner}/{RepoName}): {latestVersionTag}");
-                                Version currentModVersion = new Version(CurrentVersionString);
-                                string sanitizedLatestVersion = latestVersionTag.StartsWith("v") ? latestVersionTag.Substring(1) : latestVersionTag;
-                                
-                                try
-                                {
-                                    Version latestGitHubVersion = new Version(sanitizedLatestVersion);
+                        Logger.Warning($"Update check: {url} answered {(int)response.StatusCode} {response.StatusCode}.");
+                        return;
+                    }
 
-                                    if (latestGitHubVersion > currentModVersion)
-                                    {
-                                        Logger.Warning($"Доступна новая версия мода: {latestVersionTag}! Текущая версия: v{CurrentVersionString}");
-                                        IsUpdateAvailable = true;
-                                        LatestVersionString = latestVersionTag;
-                                    }
-                                    else
-                                    {
-                                        Logger.Info("Установлена последняя версия мода.");
-                                    }
-                                }
-                                catch (Exception)
-                                {
-                                  //  Logger.Error($"Ошибка при сравнении версий: {ex.Message}");
-                                }
-                            }
-                            else
-                            {
-                              //  Logger.Error("Получен пустой тег версии из ответа GitHub API.");
-                            }
-                        }
-                        else
-                        {
-                           // Logger.Error("Не удалось найти тег версии в ответе GitHub API.");
-                        }
+                    string jsonResponse = await response.Content.ReadAsStringAsync();
+                    Match match = Regex.Match(jsonResponse, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                    string latestVersionTag = match.Success ? match.Groups[1].Value : string.Empty;
+                    if (string.IsNullOrEmpty(latestVersionTag))
+                    {
+                        Logger.Warning($"Update check: no release tag in the answer of {url}.");
+                        return;
+                    }
+
+                    string sanitizedLatestVersion = latestVersionTag.StartsWith("v") ? latestVersionTag.Substring(1) : latestVersionTag;
+                    if (!Version.TryParse(sanitizedLatestVersion, out Version latestVersion) ||
+                        !Version.TryParse(CurrentVersionString, out Version currentVersion))
+                    {
+                        Logger.Warning($"Update check: versions cannot be compared (latest release tag '{latestVersionTag}', installed '{CurrentVersionString}').");
+                        return;
+                    }
+
+                    if (latestVersion > currentVersion)
+                    {
+                        Logger.Warning($"A newer version of the mod is available: {latestVersionTag} (installed: v{CurrentVersionString}).");
+                        IsUpdateAvailable = true;
+                        LatestVersionString = latestVersionTag;
                     }
                     else
                     {
-                       // Logger.Error($"Ошибка при запросе к GitHub API ({RepoOwner}/{RepoName}): {response.StatusCode} - {await response.Content.ReadAsStringAsync()}");
+                        Logger.Info($"Update check: the installed version v{CurrentVersionString} is the latest.");
                     }
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Logger.Error($"Исключение при проверке обновлений: {ex.Message}\n{ex.StackTrace}");
+                // Expected when the computer is offline; the menu then shows the usual reminder.
+                Logger.Warning($"Update check failed ({url}): {ex.GetType().Name}: {ex.Message}");
             }
         }
     }
-} 
+}

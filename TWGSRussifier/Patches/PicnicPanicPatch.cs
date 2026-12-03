@@ -87,8 +87,9 @@ namespace TWGSRussifier
                 
                 patchApplied = true;
             }
-            catch (System.Exception)
+            catch (System.Exception ex)
             {
+                API.Logger.Error("Picnic Panic: the score indicator could not be resized.", ex);
             }
         }
     }
