@@ -35,7 +35,7 @@ namespace TWGSRussifier.API
             Apply(owner.transform, table);
         }
 
-        public static void Apply(Transform root, BindingTable table)
+        public static void Apply(Transform? root, BindingTable table)
         {
             if (root == null)
             {
@@ -127,8 +127,10 @@ namespace TWGSRussifier.API
             localizer.key = key;
 
             // A localizer that is already awake has localized (or skipped) already: translate with the new key now,
-            // through the game's own method. A sleeping one translates by itself when its object is first activated.
+            // through the game's own method. A sleeping one translates by itself when its object is first activated;
+            // tables that want the inactive object translated before that get the text written now as well.
             if (IsAwake(localizer)) localizer.GetLocalizedText(key);
+            else if (table.TranslateAtBind) text.text = manager.GetLocalizedText(key, localizer.encrypted);
             return true;
         }
 

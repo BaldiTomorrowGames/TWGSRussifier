@@ -25,5 +25,20 @@ namespace TWGSRussifier.Patches
                 BindingService.Apply(__instance, OptionsTables.Options);
             }
         }
+
+        /// <summary>
+        /// Pause screen: once per CoreGameManager instance (the prefab is instantiated anew for every game start and
+        /// lives until the game returns to the menu), through its <c>pauseScreen</c> field. The screen is inactive here
+        /// and pausing is still disabled, so nothing is shown or toggled.
+        /// </summary>
+        [HarmonyPatch(typeof(CoreGameManager), "Start")]
+        private static class CoreGameManagerStart
+        {
+            [HarmonyPostfix]
+            private static void Postfix(CoreGameManager __instance)
+            {
+                BindingService.Apply(__instance.pauseScreen != null ? __instance.pauseScreen.transform : null, PauseTables.Pause);
+            }
+        }
     }
 }
