@@ -1,6 +1,7 @@
 using HarmonyLib;
 using UnityEngine;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
 using TMPro;
 using UnityEngine.Events;
@@ -232,8 +233,16 @@ namespace TWGSRussifier.Patches
             button.OnPress.AddListener(() => {
                 // Close the list first: a link click always closes it, even if opening the page fails.
                 SetSocialLinksDropdownVisible(false);
-                Application.OpenURL(url);
+                OpenLink(url);
             });
+        }
+
+        // A separate method that is never inlined, so that test tools can replace it and press the links
+        // without opening a browser.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void OpenLink(string url)
+        {
+            Application.OpenURL(url);
         }
 
         private static void ToggleSocialLinksDropdown()
