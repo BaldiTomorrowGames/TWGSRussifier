@@ -55,7 +55,6 @@ namespace TWGSRussifier.Patches
                 
                 GameObject.DontDestroyOnLoad(dummyReminder);
                 
-                // API.Logger.Info("Создан фиктивный объект DummyReminder для MTM101BaldAPI");
             }
             
             dummyReminder.transform.SetParent(parent, false);
@@ -120,7 +119,6 @@ namespace TWGSRussifier.Patches
                                     namespaceName.Contains(".MTM101BaldAPI") ||
                                     method.DeclaringType.FullName != null && method.DeclaringType.FullName.Contains("MTM101BaldAPI"))
                                 {
-                                    // API.Logger.Info($"Перехвачен доступ к Reminder через GetChild из MTM101BaldAPI (метод: {method.DeclaringType.FullName}.{method.Name})");
                                     
                                     Transform? oldParent = __result.parent;
                                     

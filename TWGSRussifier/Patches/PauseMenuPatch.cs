@@ -90,8 +90,6 @@ namespace TWGSRussifier
                     TextMeshProUGUI textComponent = menuItem.GetComponent<TextMeshProUGUI>();
                     if (textComponent != null)
                     {
-                        string originalText = textComponent.text;
-                        
                         Component[] components = menuItem.GetComponents<Component>();
                         foreach (Component component in components)
                         {
