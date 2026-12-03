@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+
+namespace TWGSRussifier.API
+{
+    /// <summary>
+    /// Applies a <see cref="BindingTable"/> to a root object (a prefab instance, a scene root, the object of a component):
+    /// attaches or re-keys the game's own <c>TextLocalizer</c> on each keyed text and sets the layout values once.
+    /// The game then translates the text itself; there is no per-frame work and nothing is enabled or disabled.
+    ///
+    /// Applying a table twice to the same root is harmless: every step sets a value, and an existing localizer is reused.
+    /// Problems (path not found, missing key, no text component) are always-on warnings, written once per table, scene
+    /// and path, so that after a game update the log lists exactly what moved.
+    /// </summary>
+    internal static class BindingService
+    {
+        // TextLocalizer.textBox is set in the game's TextLocalizer.Awake; while it is null the localizer has not woken
+        // yet and will translate by itself (TextLocalizer.cs: Awake caches the text, Start localizes).
+        private static readonly FieldInfo? TextBoxField = AccessTools.Field(typeof(global::TextLocalizer), "textBox");
+
+        private static readonly HashSet<string> Reported = new HashSet<string>(StringComparer.Ordinal);
+
+        public static void Apply(Component owner, BindingTable table)
+        {
+            if (owner == null)
+            {
+                Logger.Warning($"Binding table '{table.Name}': the root object is missing; nothing applied.");
+                return;
+            }
+
+            Apply(owner.transform, table);
+        }
+
+        public static void Apply(Transform root, BindingTable table)
+        {
+            if (root == null)
+            {
+                Logger.Warning($"Binding table '{table.Name}': the root object is missing; nothing applied.");
+                return;
+            }
+
+            string scene = root.gameObject.scene.IsValid() ? root.gameObject.scene.name : "<prefab>";
+            int applied = 0;
+            foreach (BindingEntry entry in table.Entries)
+            {
+                Transform? target = entry.Path.Length == 0 ? root : root.Find(entry.Path);
+                if (target == null)
+                {
+                    WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}, root {root.name}): object not found: {entry.Path}");
+                    continue;
+                }
+
+                if (ApplyEntry(table, scene, target, entry)) applied++;
+            }
+
+            Logger.Info($"Binding table '{table.Name}' applied to {root.name} (scene {scene}): {applied} of {table.Entries.Length} entries.");
+        }
+
+        private static bool ApplyEntry(BindingTable table, string scene, Transform target, BindingEntry entry)
+        {
+            bool ok = true;
+            if (entry.HasRect)
+            {
+                if (target is RectTransform rect)
+                {
+                    if (entry.AnchoredPosition.HasValue) rect.anchoredPosition = entry.AnchoredPosition.Value;
+                    if (entry.SizeDelta.HasValue) rect.sizeDelta = entry.SizeDelta.Value;
+                    if (entry.OffsetMin.HasValue) rect.offsetMin = entry.OffsetMin.Value;
+                    if (entry.OffsetMax.HasValue) rect.offsetMax = entry.OffsetMax.Value;
+                }
+                else
+                {
+                    WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}): {entry.Path} has no RectTransform; its layout is not applied.");
+                    ok = false;
+                }
+            }
+
+            if (!entry.HasText) return ok;
+
+            TMP_Text text = target.GetComponent<TMP_Text>();
+            if (text == null)
+            {
+                WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}): {entry.Path} has no text component; its text settings are not applied.");
+                return false;
+            }
+
+            if (entry.FontSize.HasValue) text.fontSize = entry.FontSize.Value;
+            if (entry.Alignment.HasValue) text.alignment = entry.Alignment.Value;
+            if (entry.WordWrapping.HasValue) text.enableWordWrapping = entry.WordWrapping.Value;
+
+            if (entry.Key != null) ok &= BindKey(table, scene, text, entry);
+            return ok;
+        }
+
+        private static bool BindKey(BindingTable table, string scene, TMP_Text text, BindingEntry entry)
+        {
+            string key = entry.Key!;
+            LocalizationManager manager = Singleton<LocalizationManager>.Instance;
+            if (manager == null)
+            {
+                WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}): the game's localization is not loaded yet; {entry.Path} is not bound.");
+                return false;
+            }
+
+            // A missing key comes back unchanged (LocalizationManager.GetLocalizedText); binding it would show the raw key.
+            string value = manager.GetLocalizedText(key);
+            if (value == key)
+            {
+                WarnOnce(table, scene, "key:" + key, $"Binding table '{table.Name}' (scene {scene}): key {key} is missing from the translation; {entry.Path} keeps its text.");
+                return false;
+            }
+
+            global::TextLocalizer localizer = text.GetComponent<global::TextLocalizer>();
+            if (entry.FormatArgs != null)
+            {
+                // The game's localizer would overwrite the formatted text with the raw one: silence it and write once.
+                if (localizer != null) localizer.key = "";
+                text.text = Format(table, key, value, entry.FormatArgs);
+                return true;
+            }
+
+            if (localizer == null) localizer = text.gameObject.AddComponent<global::TextLocalizer>();
+            localizer.key = key;
+
+            // A localizer that is already awake has localized (or skipped) already: translate with the new key now,
+            // through the game's own method. A sleeping one translates by itself when its object is first activated.
+            if (IsAwake(localizer)) localizer.GetLocalizedText(key);
+            return true;
+        }
+
+        private static bool IsAwake(global::TextLocalizer localizer)
+        {
+            if (TextBoxField != null) return TextBoxField.GetValue(localizer) != null;
+            // The field was renamed in a game update: fall back to the hierarchy state (Awake has run when active).
+            return localizer.gameObject.activeInHierarchy;
+        }
+
+        private static string Format(BindingTable table, string key, string value, object[] args)
+        {
+            try
+            {
+                return string.Format(value, args);
+            }
+            catch (FormatException e)
+            {
+                WarnOnce(table, "*", "format:" + key, $"Binding table '{table.Name}': the text of key {key} is not a valid format string ({e.Message}); shown unformatted.");
+                return value;
+            }
+        }
+
+        private static void WarnOnce(BindingTable table, string scene, string what, string message)
+        {
+            if (Reported.Add(table.Name + "|" + scene + "|" + what)) Logger.Warning(message);
+        }
+
+        static BindingService()
+        {
+            if (TextBoxField == null)
+            {
+                Logger.Warning("The game's TextLocalizer has no field 'textBox' (game update?); bound texts are re-translated only on active objects.");
+            }
+        }
+    }
+}

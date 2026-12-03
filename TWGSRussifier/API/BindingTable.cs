@@ -1,0 +1,61 @@
+using TMPro;
+using UnityEngine;
+
+namespace TWGSRussifier.API
+{
+    /// <summary>
+    /// A named list of <see cref="BindingEntry"/> items for one screen (one root object). The tables themselves live in
+    /// <c>Tables\</c>, one file per screen group (owner's decision 1: tables that describe the game are code).
+    /// </summary>
+    internal sealed class BindingTable
+    {
+        public BindingTable(string name, params BindingEntry[] entries)
+        {
+            Name = name;
+            Entries = entries;
+        }
+
+        /// <summary>Short name used in log messages ("options", "elevator", ...).</summary>
+        public string Name { get; }
+
+        /// <summary>Applied in this order. Each entry is independent of the others.</summary>
+        public BindingEntry[] Entries { get; }
+    }
+
+    /// <summary>
+    /// One object under a table's root: an optional localization key for its text and optional layout values.
+    /// Only the values that are set are applied. Rect values are applied in the order anchoredPosition, sizeDelta,
+    /// offsetMin, offsetMax (offsetMin/offsetMax are computed from the first two, so the order matters).
+    /// </summary>
+    internal sealed class BindingEntry
+    {
+        public BindingEntry(string path)
+        {
+            Path = path;
+        }
+
+        /// <summary>Path relative to the root, as for <see cref="Transform.Find(string)"/> (inactive objects are found).
+        /// An empty path is the root itself.</summary>
+        public string Path { get; }
+
+        /// <summary>Localization key of the object's text. The game's own <c>TextLocalizer</c> is attached (or re-keyed)
+        /// so that the game translates the text itself, at the moment it translates every other text.</summary>
+        public string? Key { get; set; }
+
+        /// <summary>Values for {0}, {1}... of the key's text. A formatted text cannot be left to the game's
+        /// TextLocalizer (it would write the unformatted text), so it is written once, directly, at bind time.</summary>
+        public object[]? FormatArgs { get; set; }
+
+        public Vector2? AnchoredPosition { get; set; }
+        public Vector2? SizeDelta { get; set; }
+        public Vector2? OffsetMin { get; set; }
+        public Vector2? OffsetMax { get; set; }
+
+        public float? FontSize { get; set; }
+        public TextAlignmentOptions? Alignment { get; set; }
+        public bool? WordWrapping { get; set; }
+
+        public bool HasRect => AnchoredPosition.HasValue || SizeDelta.HasValue || OffsetMin.HasValue || OffsetMax.HasValue;
+        public bool HasText => Key != null || FontSize.HasValue || Alignment.HasValue || WordWrapping.HasValue;
+    }
+}
