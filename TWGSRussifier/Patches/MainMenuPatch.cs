@@ -224,12 +224,7 @@ namespace TWGSRussifier.Patches
             TextLocalizer localizer = buttonObj.AddComponent<TextLocalizer>();
             
             string? localizationKey = SocialMediaLinks.Find(x => x.ButtonName == buttonName)?.LocalizationKey;
-            if (string.IsNullOrEmpty(localizationKey))
-            {
-                localizationKey = buttonName;
-            }
-            
-            localizer.key = localizationKey;
+            localizer.key = string.IsNullOrEmpty(localizationKey) ? buttonName : localizationKey!;
             localizer.RefreshLocalization();
             
             StandardMenuButton button = buttonObj.ConvertToButton<StandardMenuButton>(true);

@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Shared build settings.
+    DependenciesDir: folder with the reference DLLs of the game, BepInEx, Harmony, the Dev API and their Unity modules.
+    The folder is not in git (see .gitignore). Default: Dependencies\ next to this file. Override with
+      dotnet build -p:DependenciesDir=<folder>\
+  -->
+  <PropertyGroup>
+    <DependenciesDir Condition="'$(DependenciesDir)' == ''">$(MSBuildThisFileDirectory)Dependencies\</DependenciesDir>
+  </PropertyGroup>
+</Project>
