@@ -158,6 +158,8 @@ namespace TWGSRussifier.Patches
                 dropdownArrow = arrowRect;
                 
                 localizer.key = "TWGS_Menu_ModInfo";
+                // "TWGSRussifier V{0}": the version comes from the csproj, not from the text data.
+                localizer.formatArgs = new object[] { RussifierTemp.ModVersion };
                 localizer.RefreshLocalization();
 
                 StandardMenuButton button = textComponent.gameObject.ConvertToButton<StandardMenuButton>(true);
