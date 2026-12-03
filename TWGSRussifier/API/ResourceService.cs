@@ -121,7 +121,8 @@ namespace TWGSRussifier.API
                 {
                     foreach (TextureReplacer.Entry e in _textures.Entries)
                     {
-                        if (e.FirstMatch == null && ResourceTables.SceneOnlyTextures.TryGetValue(e.Name, out string sceneName) &&
+                        // A rejected file (name found) already got its reasons as warnings.
+                        if (e.FirstMatch == null && !e.NameFound && ResourceTables.SceneOnlyTextures.TryGetValue(e.Name, out string sceneName) &&
                             string.Equals(sceneName, scene.name, StringComparison.Ordinal))
                         {
                             Logger.Warning($"{e.File} matches no game texture although its scene {scene.name} is loaded.");
@@ -158,7 +159,11 @@ namespace TWGSRussifier.API
                 {
                     sb.Append("\n  ").Append(e.File).Append(": ").Append(e.ReplacedIds.Count);
                     if (e.Rejects.Count > 0) sb.Append("; ").Append(string.Join("; ", e.Rejects.ToArray()));
-                    if (e.FirstMatch == null)
+                    if (e.FirstMatch == null && e.NameFound)
+                    {
+                        sb.Append(" (rejected by every game texture of its name)");
+                    }
+                    else if (e.FirstMatch == null)
                     {
                         if (ResourceTables.SceneOnlyTextures.TryGetValue(e.Name, out string scene))
                         {
@@ -198,6 +203,7 @@ namespace TWGSRussifier.API
 
             int textureFiles = _textures?.FileCount ?? 0;
             int textureUsed = _textures?.Entries.Count(e => e.FirstMatch != null) ?? 0;
+            string[] textureRejected = _textures?.Rejected.Select(e => e.File).OrderBy(f => f, StringComparer.Ordinal).ToArray() ?? new string[0];
             int textureInstances = _textures?.Entries.Sum(e => e.ReplacedIds.Count) ?? 0;
             int soundFiles = _sounds?.FileCount ?? 0;
             int soundUsed = _sounds?.Entries.Count(e => e.FirstMatch != null) ?? 0;
@@ -205,7 +211,7 @@ namespace TWGSRussifier.API
             int soundRefs = _sounds?.Entries.Sum(e => e.References.Count) ?? 0;
 
             Logger.ForceInfo(
-                $"Resources: textures {(_textures == null ? "off" : $"{textureUsed} of {textureFiles} files used, {textureInstances} game textures replaced")}; " +
+                $"Resources: textures {(_textures == null ? "off" : $"{textureUsed} of {textureFiles} files used, {textureRejected.Length} rejected, {textureInstances} game textures replaced")}; " +
                 $"sounds {(_sounds == null ? "off" : $"{soundUsed} of {soundFiles} files used, {soundObjects} sound objects and {soundRefs} other references replaced")}; " +
                 $"{unmatched.Count} files match nothing, {later.Count} wait for their scene, {problems.Count} file problems.");
             Logger.Debug($"First pass: {texturesWritten} texture copies, {soundsChanged} sound references changed.");
@@ -213,6 +219,12 @@ namespace TWGSRussifier.API
             if (unmatched.Count > 0)
             {
                 Logger.Warning($"Mod files that match nothing in the game ({unmatched.Count}): {string.Join(", ", unmatched.ToArray())}");
+            }
+
+            if (textureRejected.Length > 0)
+            {
+                // The reasons were logged per file when the game textures refused them.
+                Logger.Warning($"Texture files not used because every game texture of their name refused them ({textureRejected.Length}): {string.Join(", ", textureRejected)}");
             }
         }
 

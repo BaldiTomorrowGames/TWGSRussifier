@@ -23,8 +23,10 @@ namespace TWGSRussifier.API
             public readonly Dictionary<TextureFormat, Texture2D> ByFormat = new Dictionary<TextureFormat, Texture2D>();
             /// <summary>Instance ids of the game textures this file has replaced at least once.</summary>
             public readonly HashSet<int> ReplacedIds = new HashSet<int>();
-            /// <summary>Scene (or "loading") where the file first matched a game texture; null while unmatched.</summary>
+            /// <summary>Scene (or "loading") where the file first replaced a game texture; null while it has replaced none.</summary>
             public string? FirstMatch;
+            /// <summary>True once a game texture of this name was found, whether or not it could be replaced.</summary>
+            public bool NameFound;
             /// <summary>Reasons a game texture of this name was not replaced (size, format, mipmaps), without repeats.</summary>
             public readonly HashSet<string> Rejects = new HashSet<string>(StringComparer.Ordinal);
         }
@@ -34,6 +36,17 @@ namespace TWGSRussifier.API
 
         public IEnumerable<Entry> Entries => _entries.Values;
         public int FileCount => _entries.Count;
+        /// <summary>Files that found game textures of their name but replaced none of them (size, format, mipmaps ...).</summary>
+        public IEnumerable<Entry> Rejected
+        {
+            get
+            {
+                foreach (Entry e in _entries.Values)
+                {
+                    if (e.FirstMatch == null && e.NameFound) yield return e;
+                }
+            }
+        }
         public readonly List<string> LoadProblems = new List<string>();
 
         /// <summary>Reads every PNG under the folder once. Problems are logged as warnings and listed in the report.</summary>
@@ -87,7 +100,11 @@ namespace TWGSRussifier.API
             {
                 if (target == null || _ownIds.Contains(target.GetInstanceID())) continue;
                 if (!_entries.TryGetValue(target.name, out Entry entry)) continue;
-                if (Replace(entry, target)) written++;
+                entry.NameFound = true;
+                if (!Replace(entry, target)) continue;
+                written++;
+                // A file counts as used only once a replacement succeeded; a file whose every game texture refused
+                // it is reported as rejected.
                 if (entry.FirstMatch == null) entry.FirstMatch = where;
             }
 
