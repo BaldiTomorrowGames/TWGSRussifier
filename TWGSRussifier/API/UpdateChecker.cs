@@ -72,9 +72,20 @@ namespace TWGSRussifier.API
             }
             catch (Exception ex)
             {
-                // Expected when the computer is offline; the menu then shows the usual reminder.
-                Logger.Warning($"Update check failed ({url}): {ex.GetType().Name}: {ex.Message}");
+                // Expected when the computer is offline; the menu then shows the usual reminder. One line, no stack
+                // trace: the innermost exception names the real cause (HttpRequestException only says "error").
+                Logger.Warning($"Update check failed ({url}): {OneLine(ex)}");
             }
+        }
+
+        private static string OneLine(Exception ex)
+        {
+            Exception inner = ex;
+            while (inner.InnerException != null) inner = inner.InnerException;
+            string text = inner == ex
+                ? $"{ex.GetType().Name}: {ex.Message}"
+                : $"{ex.GetType().Name}: {ex.Message} <- {inner.GetType().Name}: {inner.Message}";
+            return text.Replace("\r", " ").Replace("\n", " ");
         }
     }
 }
