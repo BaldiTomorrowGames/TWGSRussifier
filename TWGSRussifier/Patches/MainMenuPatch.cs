@@ -97,8 +97,9 @@ namespace TWGSRussifier.Patches
             }
         }
 
+        // The list of links and the arrow of the menu scene currently shown. Whether the list is open is read from
+        // the panel itself (a separate flag survived scene reloads and made the first click after a return do nothing).
         private static GameObject? socialLinksPanel = null;
-        private static bool dropdownVisible = false;
         private static RectTransform? dropdownArrow = null;
         
         private static void CreateModInfoButton(Transform rootTransform)
@@ -139,10 +140,6 @@ namespace TWGSRussifier.Patches
                 arrowObject.transform.SetParent(modInfo.transform, false);
                 
                 RectTransform arrowRect = arrowObject.GetComponent<RectTransform>();
-                // arrowRect.anchorMin = new Vector2(1, 0.5f);
-                // arrowRect.anchorMax = new Vector2(1, 0.5f);
-                // arrowRect.pivot = new Vector2(0.5f, 0.5f);
-                // arrowRect.anchoredPosition = new Vector2(2, 2.4f); 
                 arrowRect.sizeDelta = new Vector2(8f, 8f);
                 
                 modInfo.AddComponent<ArrowPositioner>().Initialize(textComponent, arrowRect);
@@ -166,7 +163,7 @@ namespace TWGSRussifier.Patches
                 StandardMenuButton button = textComponent.gameObject.ConvertToButton<StandardMenuButton>(true);
                 button.underlineOnHigh = true;
 
-                button.OnPress.AddListener(() => { ToggleSocialLinksDropdown(rootTransform, modInfo); });
+                button.OnPress.AddListener(ToggleSocialLinksDropdown);
             }
             
             CreateSocialLinksPanel(rootTransform, modInfo);
@@ -200,8 +197,8 @@ namespace TWGSRussifier.Patches
                 CreateSocialButton(panel, info.ButtonName, info.Url, i);
             }
 
-            panel.SetActive(false);
             socialLinksPanel = panel;
+            SetSocialLinksDropdownVisible(false);
         }
         
         private static void CreateSocialButton(GameObject parent, string buttonName, string url, int index)
@@ -230,25 +227,34 @@ namespace TWGSRussifier.Patches
             StandardMenuButton button = buttonObj.ConvertToButton<StandardMenuButton>(true);
             button.underlineOnHigh = true;
             
-            button.OnPress.AddListener(() => { 
+            button.OnPress.AddListener(() => {
+                // Close the list first: a link click always closes it, even if opening the page fails.
+                SetSocialLinksDropdownVisible(false);
                 Application.OpenURL(url);
-                ToggleSocialLinksDropdown(null, null); 
             });
         }
-        
-        private static void ToggleSocialLinksDropdown(Transform? rootTransform, GameObject? modInfoButton)
+
+        private static void ToggleSocialLinksDropdown()
         {
-            if (socialLinksPanel == null || rootTransform == null || modInfoButton == null)
+            if (socialLinksPanel == null)
             {
+                API.Logger.Warning("Main menu: the link list was not created; the mod button does nothing.");
                 return;
             }
-            
-            dropdownVisible = !dropdownVisible;
-            socialLinksPanel.SetActive(dropdownVisible);
+
+            SetSocialLinksDropdownVisible(!socialLinksPanel.activeSelf);
+        }
+
+        private static void SetSocialLinksDropdownVisible(bool visible)
+        {
+            if (socialLinksPanel != null)
+            {
+                socialLinksPanel.SetActive(visible);
+            }
 
             if (dropdownArrow != null)
             {
-                dropdownArrow.localRotation = Quaternion.Euler(0, 0, dropdownVisible ? -90 : 0);
+                dropdownArrow.localRotation = Quaternion.Euler(0, 0, visible ? -90 : 0);
             }
         }
         
