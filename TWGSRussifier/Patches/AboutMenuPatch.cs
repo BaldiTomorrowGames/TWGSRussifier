@@ -69,7 +69,6 @@ namespace TWGSRussifier
             {
                 if (__instance != null && __instance.name == "About")
                 {
-                    // Debug.Log("[AboutMenuPatch] Кнопка About нажата, сброс fixesApplied");
                     fixesApplied = false;
                 }
             }
@@ -100,7 +99,6 @@ namespace TWGSRussifier
         
         private static void ForceRefreshLocalization(Dictionary<string, Transform> transformMap)
         {
-            // Debug.Log("[AboutMenuPatch] Принудительная перезагрузка локализации");
             foreach (var entry in LocalizationKeys)
             {
                 if (transformMap.TryGetValue(entry.Key, out Transform targetTransform))
@@ -111,17 +109,11 @@ namespace TWGSRussifier
                         localizer.RefreshLocalization();
                     }
                 }
-                else
-                {
-                   // Debug.LogWarning($"[AboutMenuPatch] Не удалось найти путь {entry.Key} в меню About");
-                }
             }
         }
-        
+
         private static void ApplySizeDeltaChanges(Dictionary<string, Transform> transformMap)
         {
-           // Debug.Log("[AboutMenuPatch] Применение изменений размеров");
-            
             foreach (var target in SizeDeltaTargets)
             {
                 if (transformMap.TryGetValue(target.Key, out Transform elementTransform))
@@ -130,23 +122,17 @@ namespace TWGSRussifier
                     if (rectTransform != null)
                     {
                         rectTransform.sizeDelta = target.Value;
-                       // Debug.Log($"[AboutMenuPatch] Применено изменение размеров {target.Value} к {target.Key}");
-                    }
-                    else
-                    {
-                       // Debug.LogWarning($"[AboutMenuPatch] RectTransform компонент не найден на {target.Key}");
                     }
                 }
                 else
                 {
-                   // Debug.LogWarning($"[AboutMenuPatch] Не удалось найти путь {target.Key} в меню About");
+                    API.Logger.Warning($"About screen: object '{target.Key}' not found; its size is not adjusted.");
                 }
             }
         }
-        
+
         private static void ApplyLocalization(Dictionary<string, Transform> transformMap)
         {
-           // Debug.Log("[AboutMenuPatch] Применение локализации к меню About");
             foreach (var entry in LocalizationKeys)
             {
                 if (transformMap.TryGetValue(entry.Key, out Transform targetTransform))
@@ -168,23 +154,21 @@ namespace TWGSRussifier
                         {
                             localizer = textComponent.gameObject.AddComponent<TextLocalizer>();
                             localizer.key = entry.Value;
-                           // Debug.Log($"[AboutMenuPatch] Добавлен TextLocalizer к {entry.Key} с ключом {entry.Value}");
                         }
                         else if (localizer.key != entry.Value)
                         {
                             localizer.key = entry.Value;
                             localizer.RefreshLocalization();
-                           // Debug.Log($"[AboutMenuPatch] Обновлен ключ TextLocalizer для {entry.Key} на {entry.Value}");
                         }
                     }
                     else
                     {
-                      //  Debug.LogWarning($"[AboutMenuPatch] TextMeshProUGUI компонент не найден на {entry.Key}");
+                        API.Logger.Warning($"About screen: '{entry.Key}' has no TextMeshProUGUI; key {entry.Value} not applied.");
                     }
                 }
                 else
                 {
-                   // Debug.LogWarning($"[AboutMenuPatch] Не удалось найти путь {entry.Key} в меню About");
+                    API.Logger.Warning($"About screen: object '{entry.Key}' not found; key {entry.Value} not applied.");
                 }
             }
         }
