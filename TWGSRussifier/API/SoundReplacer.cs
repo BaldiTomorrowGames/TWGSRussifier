@@ -121,17 +121,36 @@ namespace TWGSRussifier.API
                 AudioClip? swap = Swap(source.clip, where, "AudioSource " + Describe(source));
                 if (swap == null) continue;
 
-                bool playing = source.isPlaying;
-                float time = source.time;
-                source.clip = swap;
-                if (playing)
+                changed++;
+                if (!source.isPlaying)
                 {
-                    // Keep it playing from the same moment, so a phrase that started in Awake does not restart.
-                    source.Play();
-                    if (time < swap.length) source.time = time;
+                    source.clip = swap;
+                    continue;
                 }
 
-                changed++;
+                // The source is busy. isPlaying is also true while it plays only a one-shot of another clip (its own
+                // clip then stands at 0), so Play() is called only when its own clip is what plays: the playhead has
+                // left 0. Otherwise Play() would start the newly assigned clip although nothing asked for it.
+                float time = source.time;
+                bool ownClipPlaying = time > 0f || source.timeSamples > 0;
+                source.clip = swap;
+                if (!ownClipPlaying)
+                {
+                    Logger.Info($"AudioSource {Describe(source)} is playing but its own clip stands at 0 s (a one-shot); clip {swap.name} assigned without Play.");
+                    continue;
+                }
+
+                if (time >= swap.length)
+                {
+                    // The game's clip had already played past the end of the mod's clip: nothing is left to play.
+                    Logger.Info($"AudioSource {Describe(source)} was at {time:0.00} s, past the end of {swap.name} ({swap.length:0.00} s); assigned without Play.");
+                    continue;
+                }
+
+                // Keep it playing from the same moment, so a phrase that started in Awake does not restart.
+                source.Play();
+                source.time = time;
+                Logger.Info($"AudioSource {Describe(source)} kept playing {swap.name} from {time:0.00} s.");
             }
 
             foreach (KeyValuePair<Type, ClipField[]> holder in ClipHolders())
