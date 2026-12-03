@@ -22,7 +22,7 @@ namespace TWGSRussifier.Patches
         private static void Start(global::TextLocalizer textLocalizer)
         {
             TMP_Text textBox = Traverse.Create(textLocalizer).Field(nameof(textBox)).GetValue<TMP_Text>();
-            if ((!textLocalizer.onlySetIfBlank || textBox.text.Length == 0) && textLocalizer.key != "")
+            if ((!textLocalizer.onlySetIfBlank || textBox.text.Length == 0) && !string.IsNullOrEmpty(textLocalizer.key))
             {
                 textLocalizer.GetLocalizedText(textLocalizer.key);
             }
