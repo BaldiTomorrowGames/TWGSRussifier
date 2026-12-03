@@ -94,6 +94,7 @@ namespace TWGSRussifier.Patches
                     ApplySizeChanges(__instance.transform);
                     ApplyLocalization(__instance.transform);
                     CreateModInfoButton(__instance.transform);
+                    CloseSocialLinksOf(__instance.transform);
                 }
             }
         }
@@ -254,6 +255,16 @@ namespace TWGSRussifier.Patches
             }
 
             SetSocialLinksDropdownVisible(!socialLinksPanel.activeSelf);
+        }
+
+        // The link list is closed whenever the main menu is shown again (a return from another menu screen; a fresh
+        // menu scene builds it closed anyway).
+        private static void CloseSocialLinksOf(Transform menu)
+        {
+            if (socialLinksPanel != null && socialLinksPanel.transform.parent == menu)
+            {
+                SetSocialLinksDropdownVisible(false);
+            }
         }
 
         private static void SetSocialLinksDropdownVisible(bool visible)
