@@ -17,15 +17,20 @@ namespace TWGSRussifier.Options
     internal sealed class LanguageOptionsPage : CustomOptionsCategory
     {
         // Layout in the page's local space (the Dev API's own pages use the same frame: content between y 61 and
-        // -166, x -176 .. 176). Not yet checked in game: the first run must screenshot both modes (see the report).
+        // -166, x -176 .. 176). The text boxes stay 340 wide so their characters keep clear of the panel's red frame
+        // (checked in game in step 9b: a 380 wide box put the description's first and last letters on the frame).
         private static readonly Vector3 DescriptionPosition = new Vector3(0f, 45f);
-        private static readonly Vector2 DescriptionSize = new Vector2(380f, 70f);
+        private static readonly Vector2 DescriptionSize = new Vector2(340f, 70f);
         private static readonly Vector3 LabelPosition = new Vector3(0f, -15f);
         private static readonly Vector3 SelectorPosition = new Vector3(0f, -55f);
         private const float SelectorHalfWidth = 95f;
         private static readonly Vector2 ValueSize = new Vector2(150f, 32f);
         private static readonly Vector3 RestartNotePosition = new Vector3(0f, -115f);
-        private static readonly Vector2 RestartNoteSize = new Vector2(380f, 56f);
+        private static readonly Vector2 RestartNoteSize = new Vector2(340f, 56f);
+        // The description keeps its two lines (one per language) and shrinks to the box's width instead of wrapping;
+        // the restart note wraps and shrinks only if its wrapped lines would not fit the box.
+        private const float MaxFontSize = 18f;
+        private const float MinFontSize = 12f;
         // OWNER CHOICE: colour of the restart note (dark red, like a warning; the rest of the page is black).
         private static readonly Color RestartNoteColor = new Color(0.65f, 0f, 0f, 1f);
 
@@ -65,8 +70,9 @@ namespace TWGSRussifier.Options
         {
             _selected = LanguageGate.Saved;
 
-            CreateText("Description", LanguageTexts.KeyDescription, DescriptionPosition, BaldiFonts.ComicSans18,
-                TextAlignmentOptions.Center, DescriptionSize, Color.black);
+            TextMeshProUGUI description = CreateText("Description", LanguageTexts.KeyDescription, DescriptionPosition,
+                BaldiFonts.ComicSans18, TextAlignmentOptions.Center, DescriptionSize, Color.black);
+            FitInBox(description, wrap: false);
 
             CreateText("Label", LanguageTexts.KeyLabel, LabelPosition, BaldiFonts.ComicSans24,
                 TextAlignmentOptions.Center, new Vector2(300f, 32f), Color.black);
@@ -86,9 +92,18 @@ namespace TWGSRussifier.Options
 
             TextMeshProUGUI note = CreateText("RestartNote", LanguageTexts.KeyRestartNote, RestartNotePosition,
                 BaldiFonts.ComicSans18, TextAlignmentOptions.Center, RestartNoteSize, RestartNoteColor);
+            FitInBox(note, wrap: true);
             _restartNote = note.gameObject;
 
             Refresh();
+        }
+
+        private static void FitInBox(TextMeshProUGUI text, bool wrap)
+        {
+            text.enableWordWrapping = wrap;
+            text.fontSizeMin = MinFontSize;
+            text.fontSizeMax = MaxFontSize;
+            text.enableAutoSizing = true;
         }
 
         private void Switch()
