@@ -22,6 +22,18 @@ namespace TWGSRussifier.UI
         public string Url { get; }
     }
 
+    /// <summary>Where the update notice can go right now.</summary>
+    internal enum NoticePlacement
+    {
+        /// <summary>No visible Dev API label to avoid: the fallback place is final.</summary>
+        Fallback,
+        /// <summary>The label exists and is switched on, but the menu is hidden, so it cannot be measured: try again
+        /// when the menu is shown.</summary>
+        Retry,
+        /// <summary>The label is visible: place the notice under it.</summary>
+        UnderLabel,
+    }
+
     /// <summary>
     /// What the mod's main-menu button shows: texts, links and their order. Game-describing data stays code (owner
     /// decision 1). Free of Unity so that it is unit-tested outside the game.
@@ -51,6 +63,15 @@ namespace TWGSRussifier.UI
         public static string TextOrFallback(string key, string localized, string fallback)
         {
             return string.IsNullOrEmpty(localized) || localized == key ? fallback : localized;
+        }
+
+        /// <summary>Decides where the update notice goes from the state of the Dev API label (Menu/Reminder).
+        /// The fallback place is the label's own area, so it is used only when no label will ever be visible there:
+        /// none, switched off by itself, or empty. A label that is switched on but hidden with the menu means "later".</summary>
+        public static NoticePlacement NoticePlacementFor(bool labelExists, bool labelActiveSelf, bool labelActiveInHierarchy, string? labelText)
+        {
+            if (!labelExists || !labelActiveSelf || string.IsNullOrEmpty(labelText)) return NoticePlacement.Fallback;
+            return labelActiveInHierarchy ? NoticePlacement.UnderLabel : NoticePlacement.Retry;
         }
 
         /// <summary>The button text with the version filled in. A template that is not a valid format string is shown

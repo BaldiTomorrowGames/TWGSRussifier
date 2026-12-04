@@ -101,10 +101,23 @@ namespace TWGSRussifier.API
         public static string FailureLine(string url, long httpStatus, string? error, int timeoutSeconds)
         {
             string detail = string.IsNullOrEmpty(error) ? "no error text" : error!;
-            string line = httpStatus > 0
-                ? "Update check: " + url + " answered " + httpStatus + " (" + detail + ")."
-                : "Update check failed (" + url + ", timeout " + timeoutSeconds + " s): " + detail;
+            string line;
+            if (httpStatus > 0)
+                line = "Update check: " + url + " answered " + httpStatus + " (" + detail + ").";
+            else if (IsTimeoutError(error))
+                line = "Update check failed (" + url + "): " + detail + " (gave up after " + timeoutSeconds + " s)";
+            else
+                line = "Update check failed (" + url + "): " + detail;
             return line.Replace("\r", " ").Replace("\n", " ");
+        }
+
+        /// <summary>True when the error text of UnityWebRequest describes its own timeout ("Request timeout" in
+        /// Unity 2020.3; "timed out" is accepted as well).</summary>
+        public static bool IsTimeoutError(string? error)
+        {
+            if (string.IsNullOrEmpty(error)) return false;
+            return error!.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0
+                || error.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

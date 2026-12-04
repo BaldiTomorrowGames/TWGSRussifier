@@ -264,7 +264,8 @@ namespace TWGSRussifier.UI
         {
             RefreshTexts();
             SetLinksOpen(false);
-            if (UpdateChecker.IsUpdateAvailable) ShowUpdateNotice();
+            // Also when the notice is already up (shown while the menu was hidden): this is where it gets its place.
+            if (UpdateChecker.IsUpdateAvailable || _notice.gameObject.activeSelf) ShowUpdateNotice();
             if (TPPlugin.Instance != null) UpdateChecker.StartOnce(TPPlugin.Instance);
         }
 
@@ -291,11 +292,9 @@ namespace TWGSRussifier.UI
         public void ShowUpdateNotice()
         {
             _notice.text = Text(ModInfoTable.UpdateKey, ModInfoTable.UpdateFallback);
-            if (!_noticePlaced)
-            {
-                PlaceNotice();
-                _noticePlaced = true;
-            }
+            // Placed for good only once the place is known; while the menu is hidden (the player went on to Play,
+            // Options or About before GitHub answered) the label cannot be measured, and the next OnShown retries.
+            if (!_noticePlaced) _noticePlaced = PlaceNotice();
 
             _notice.gameObject.SetActive(true);
         }
@@ -336,25 +335,35 @@ namespace TWGSRussifier.UI
         }
 
         /// <summary>Puts the notice just under the Dev API label: below both its text and its rect (the label is a
-        /// button, and the cursor only sees the topmost graphic, so the two must not overlap).</summary>
-        private void PlaceNotice()
+        /// button, and the cursor only sees the topmost graphic, so the two must not overlap).
+        /// Returns true when the place is final: placed under a measurable label, or the fallback place because there
+        /// is no visible label to avoid (none, switched off by itself, or empty). Returns false when the label exists
+        /// but cannot be measured now because the menu itself is hidden: the caller must try again when it is shown.</summary>
+        private bool PlaceNotice()
         {
-            if (_apiLabel == null || !_apiLabel.gameObject.activeInHierarchy || string.IsNullOrEmpty(_apiLabel.text))
+            switch (ModInfoTable.NoticePlacementFor(_apiLabel != null, _apiLabel != null && _apiLabel.gameObject.activeSelf,
+                        _apiLabel != null && _apiLabel.gameObject.activeInHierarchy, _apiLabel != null ? _apiLabel.text : null))
             {
-                return; // keeps the fallback place set when it was built
+                case NoticePlacement.Fallback:
+                    return true; // keeps the fallback place set when it was built; nothing visible to overlap
+                case NoticePlacement.Retry:
+                    return false;
             }
 
-            _apiLabel.ForceMeshUpdate();
-            Bounds bounds = _apiLabel.textBounds;
-            Rect labelRect = _apiLabel.rectTransform.rect;
+            TMP_Text label = _apiLabel!;
+
+            label.ForceMeshUpdate();
+            Bounds bounds = label.textBounds;
+            Rect labelRect = label.rectTransform.rect;
             float left = Mathf.Min(bounds.min.x, labelRect.xMin);
             float bottom = Mathf.Min(bounds.min.y, labelRect.yMin);
-            Vector3 world = _apiLabel.rectTransform.TransformPoint(new Vector3(left, bottom, 0f));
+            Vector3 world = label.rectTransform.TransformPoint(new Vector3(left, bottom, 0f));
 
             RectTransform root = (RectTransform)transform;
             Vector3 local = root.InverseTransformPoint(world);
             // The notice is anchored at the container's centre, which is the container's local origin.
             _notice.rectTransform.anchoredPosition = new Vector2(local.x, local.y - NoticeGapBelowLabel);
+            return true;
         }
 
         /// <summary>A point given from the top-left corner of the 4:3 area (y down is negative) as an offset from the
