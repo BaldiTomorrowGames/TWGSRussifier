@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace TWGSRussifier.API
 {
@@ -11,7 +12,7 @@ namespace TWGSRussifier.API
     /// fit inside a 72-unit cell's fill with a visible margin only at about size 27, so the rows are made taller and the
     /// controller buttons wider instead, and every text keeps the game's size.
     ///
-    /// What the mod sets, once per mapper, in Russian mode only (InputNamePatches applies it):
+    /// What the mod sets, once per grid build of a mapper (<see cref="MapperGridBuilds"/>), in Russian mode only (InputNamePatches applies it):
     /// - before the grid is built (ControlMapper.Initialize): the row height ControlMapper._inputRowHeight, the game's 80 ->
     ///   <see cref="RowHeight"/>; grid cells are the row minus the game's row padding (8), so 72 -> 88 units;
     /// - after it is built: grid cell texts are centred on their ink (TMP vertical geometry alignment, "Midline") with a
@@ -75,6 +76,14 @@ namespace TWGSRussifier.API
             current > GameButtonCellWidth - 0.5f && current < GameButtonCellWidth + 0.5f ? ButtonCellWidth : current;
 
         /// <summary>
+        /// True when the controller buttons' cell width is already <see cref="ButtonCellWidth"/> (within 0.5 units): the
+        /// mod set it for an earlier grid of the same mapper (the buttons are not rebuilt with the grid), so it is not a
+        /// foreign layout.
+        /// </summary>
+        internal static bool IsLaidOutButtonCellWidth(float current) =>
+            current > ButtonCellWidth - 0.5f && current < ButtonCellWidth + 0.5f;
+
+        /// <summary>
         /// An action label for the grid: every word that joins two letters with a hyphen ("вперёд-назад", "вверх-вниз") is
         /// wrapped in TMP's &lt;nobr&gt; tag, so that a two-line label breaks between words ("Ходьба / вперёд-назад") and
         /// never after the hyphen ("Ходьба вперёд- / назад"). A lone "-" or "+" (axis signs) is not a word of that kind.
@@ -105,6 +114,30 @@ namespace TWGSRussifier.API
             }
 
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Which mappers have their current input grid laid out for Russian texts, by the mapper's instance id. A mapper can
+    /// build its grid more than once on the same instance: ControlMapper.Reset calls ClearCompletely (destroys the grid's
+    /// columns and sets initialized = false) and then Initialize, which builds new columns under the same grid object.
+    /// <see cref="GridBuildStarting"/> is called before every Initialize of a mapper that is not initialized, so the next
+    /// <see cref="TryClaim"/> succeeds once for the new grid. No Unity type, so it is unit-tested.
+    /// </summary>
+    internal sealed class MapperGridBuilds
+    {
+        private readonly HashSet<int> laidOut = new HashSet<int>();
+
+        /// <summary>The mapper is about to build a grid: an earlier grid of it (if any) is gone.</summary>
+        public void GridBuildStarting(int mapperId)
+        {
+            laidOut.Remove(mapperId);
+        }
+
+        /// <summary>True once per grid build of the mapper: the caller lays that grid out.</summary>
+        public bool TryClaim(int mapperId)
+        {
+            return laidOut.Add(mapperId);
         }
     }
 }

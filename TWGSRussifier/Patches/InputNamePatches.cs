@@ -396,7 +396,7 @@ namespace TWGSRussifier.Patches
         private static AccessTools.FieldRef<RwControlMapper, bool>? _mapperInitialized;
         private static bool _layoutFieldsResolved;
         private static bool _rowHeightWarned;
-        private static readonly HashSet<int> LaidOutMappers = new HashSet<int>();
+        private static readonly MapperGridBuilds GridBuilds = new MapperGridBuilds();
 
         private static bool ResolveLayoutFields()
         {
@@ -420,11 +420,14 @@ namespace TWGSRussifier.Patches
         /// <summary>
         /// Before the mapper builds its grid (ControlMapper.Initialize: Draw, CreateInputGrid, ControlMapper.cs:3655-3656),
         /// sets the row height for the longer Russian names. Runs on every Initialize call; does nothing once the mapper is
-        /// initialized (Initialize then returns at once) or when the row height is not the game's known value.
+        /// initialized (Initialize then returns at once) or when the row height is not the game's known value. A mapper
+        /// that is not initialized builds a new grid (its first one, or again after Reset/ClearCompletely, with the row
+        /// height already set), so the postfix lays that grid out again.
         /// </summary>
         private static void MapperInitializePrefix(RwControlMapper __instance)
         {
             if (!ResolveLayoutFields() || _mapperInitialized!(__instance)) return;
+            GridBuilds.GridBuildStarting(__instance.GetInstanceID());
             ref int row = ref _rowHeight!(__instance);
             int wanted = MapperLayout.RowHeightFor(row);
             if (wanted != row)
@@ -446,15 +449,16 @@ namespace TWGSRussifier.Patches
         private static readonly List<Transform> LaidOutGrids = new List<Transform>();
 
         /// <summary>
-        /// Once per mapper, after it has built its grid (ControlMapper.cs:3655-3656, 4796-5133): grid cell texts centred on
-        /// their ink with a bottom margin, the line spacing of every grid text (the theme sets it again later, see
-        /// <see cref="ThemeTextPostfix"/>), and the controller buttons' cell width and text margins. Not per frame: the grid
-        /// is built once, Redraw only sets the texts.
+        /// Once per grid build, after the mapper has built its grid (ControlMapper.cs:3655-3656, 4796-5133): grid cell texts
+        /// centred on their ink with a bottom margin, the line spacing of every grid text (the theme sets it again later,
+        /// see <see cref="ThemeTextPostfix"/>), and the controller buttons' cell width and text margins. Not per frame: the
+        /// grid is built only by Initialize (again after Reset), Redraw only sets the texts. On a rebuild the old columns
+        /// are destroyed only at the end of the frame, so they are still counted (and set again) here.
         /// </summary>
         private static void ApplyGridTextLayout(RwControlMapper mapper)
         {
             if (!ResolveLayoutFields() || !_mapperInitialized!(mapper) || _rowHeight!(mapper) != MapperLayout.RowHeight) return;
-            if (!LaidOutMappers.Add(mapper.GetInstanceID())) return;
+            if (!GridBuilds.TryClaim(mapper.GetInstanceID())) return;
 
             Transform? grid;
             Button? assign;
@@ -477,7 +481,7 @@ namespace TWGSRussifier.Patches
             }
 
             LaidOutGrids.RemoveAll(g => g == null);
-            LaidOutGrids.Add(grid);
+            if (!LaidOutGrids.Contains(grid)) LaidOutGrids.Add(grid);
             int cells = 0, labels = 0;
             foreach (TMP_Text text in grid.GetComponentsInChildren<TMP_Text>(true))
             {
@@ -532,7 +536,8 @@ namespace TWGSRussifier.Patches
 
             Vector2 cell = layout.cellSize;
             float width = MapperLayout.ButtonCellWidthFor(cell.x);
-            if (width == cell.x)
+            bool rebuilt = MapperLayout.IsLaidOutButtonCellWidth(cell.x);
+            if (width == cell.x && !rebuilt)
             {
                 API.Logger.Warning($"Input names: the control mapper's controller buttons are {cell.x:0.#} units wide, not the game's " +
                                    $"{MapperLayout.GameButtonCellWidth:0}; they keep their layout.");
@@ -548,7 +553,7 @@ namespace TWGSRussifier.Patches
                 text.margin = margin;
             }
 
-            return $"controller buttons {cell.x:0} -> {width:0} units";
+            return rebuilt ? $"controller buttons already {width:0} units" : $"controller buttons {cell.x:0} -> {width:0} units";
         }
 
         /// <summary>
