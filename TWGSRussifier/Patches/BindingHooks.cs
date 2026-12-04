@@ -40,5 +40,22 @@ namespace TWGSRussifier.Patches
                 BindingService.Apply(__instance.pauseScreen != null ? __instance.pauseScreen.transform : null, PauseTables.Pause);
             }
         }
+
+        /// <summary>
+        /// Elevator screen: once per ElevatorScreen instance (one is instantiated for every elevator ride; the pit stop
+        /// keeps its instance and only calls <c>Reinit</c>, which does not run <c>Start</c> again). At this moment the
+        /// results board and the error text are inactive, so their TextLocalizers translate when the game first shows
+        /// them, like the game's own texts. The results appear only after the intro, the door animation and the board's
+        /// swing (ElevatorScreen.Results), so nothing is shown before the binding.
+        /// </summary>
+        [HarmonyPatch(typeof(ElevatorScreen), "Start")]
+        private static class ElevatorScreenStart
+        {
+            [HarmonyPostfix]
+            private static void Postfix(ElevatorScreen __instance)
+            {
+                BindingService.Apply(__instance, ElevatorTables.Elevator);
+            }
+        }
     }
 }
