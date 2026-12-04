@@ -38,6 +38,12 @@ namespace TWGSRussifier.API
         private readonly HashSet<int> _ownIds = new HashSet<int>();
         /// <summary>Instance ids of every game texture written so far (the first pass, then scene-only textures).</summary>
         private readonly HashSet<int> _knownTargets = new HashSet<int>();
+        /// <summary>
+        /// Instance ids of game textures the first pass matched by name but could not write (size, mipmaps, format).
+        /// The reason was logged then; later passes skip them quietly instead of counting them as textures that
+        /// appeared after loading.
+        /// </summary>
+        private readonly HashSet<int> _refusedAtFirstPass = new HashSet<int>();
         private bool _firstPassDone;
 
         public IEnumerable<Entry> Entries => _entries.Values;
@@ -119,6 +125,7 @@ namespace TWGSRussifier.API
                 int id = target.GetInstanceID();
                 if (_ownIds.Contains(id)) continue;
                 if (!_entries.TryGetValue(target.name, out Entry entry)) continue;
+                if (!firstPass && _refusedAtFirstPass.Contains(id)) continue;
                 if (!firstPass && !_knownTargets.Contains(id) && !ResourceTables.SceneOnlyTextures.ContainsKey(entry.Name))
                 {
                     SkippedLater++;
@@ -127,7 +134,11 @@ namespace TWGSRussifier.API
                 }
 
                 entry.NameFound = true;
-                if (!Replace(entry, target)) continue;
+                if (!Replace(entry, target))
+                {
+                    if (firstPass) _refusedAtFirstPass.Add(id);
+                    continue;
+                }
                 _knownTargets.Add(id);
                 written++;
                 // A file counts as used only once a replacement succeeded; a file whose every game texture refused
