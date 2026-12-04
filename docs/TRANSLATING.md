@@ -1,7 +1,7 @@
 # Translating and checking the mod's data
 
 This page is for translators and for anyone who changes the mod's texts, posters, pictures or sounds. It describes
-release 1.6.0. Parts marked **(coming in 1.6.0)** are designed but not merged yet; their syntax may still change.
+release 1.6.0.
 
 ## 1. Where things live
 
@@ -56,7 +56,7 @@ The file is the game's own localization format, loaded by the Dev API for the ga
 - **House rules** (the owner's): no long dash (`—`, `–`): use a hyphen with spaces (` - `); no quotation marks around
   game names; `#` for "number" (not `№`). The build script rejects long dashes and `№`.
 
-### 2.1 Number-dependent words **(coming in 1.6.0)**
+### 2.1 Number-dependent words
 
 Russian words after a number change their form (1 очко, 2 очка, 5 очков). Where the game puts a number into a text,
 the value can choose the word with this markup (design: `design-plurals.md`):
@@ -75,10 +75,12 @@ the value can choose the word with this markup (design: `design-plurals.md`):
 "[[0:Осталась|Осталось|Осталось]] {0} [[0:минута|минуты|минут]]"
 ```
 
-Use it only in the keys the code supports (the design lists them, for example `Mgm_FinalScore`); elsewhere the
-brackets would be shown as they are. A single `[` or `]` (subtitle captions such as `[БДЫЩ]`) is plain text.
+Use it only in the keys the code supports: `Mgm_FinalScore` and `Mgm_Base_Perfect` (minigame results), and the subtitle
+pieces `Vfx_NoL_MinutesLeft` (Mrs Pomp's minutes) and `Vfx_BAL_AllNotebooks_2` (all notebooks found), whose number
+comes from the sound. Elsewhere the game shows the "many" form of each markup (today's text) and the markup never
+reaches the screen. A single `[` or `]` (subtitle captions such as `[БДЫЩ]`) is plain text.
 
-### 2.2 Names of keys and buttons **(coming in 1.6.0)**
+### 2.2 Names of keys and buttons
 
 The controls screen and the texts that name a button (`Нажми {0} для прыжка!`) take the button's name from these
 keys (design: `design-controls.md`):
@@ -87,12 +89,16 @@ keys (design: `design-controls.md`):
 |---|---|---|
 | `TWGS_Input:<English name>` | the name of a key or mouse button, nominative | `TWGS_Input:Left Mouse Button` = `Левая Кнопка Мыши` |
 | `TWGS_InputAcc:<English name>` | the same name in the accusative, for sentences ("Нажми ...") | `Левую Кнопку Мыши` |
-| `TWGS_Rewired_<field>` | a label of the control-mapper screen | |
-| `TWGS_RewiredAction:<action>` | the name of an action in the control mapper | |
+| `TWGS_Input_Unbound` | shown instead of a name when an action has no binding at all (only if the code's guard for that case is switched on) | |
+| `TWGS_Rewired_<field>` | a label or message of the control-mapper screen (`<field>` is the property or message name, for example `TWGS_Rewired_restoreDefaultsButtonLabel`) | |
+| `TWGS_RewiredAction:<action>` | the name of an action in the control mapper (`:+` / `:-` after the name for the positive / negative half of an axis) | |
+| `TWGS_RewiredActionCategory:<category>` | the name of an action category in the control mapper | |
+| `TWGS_RewiredMapCategory:<category>` | the name of a map category (a page) in the control mapper | |
 
 Rules: letters, digits and everything printed on a keycap stay as they are (E, Tab, Esc, F1); only words are
 translated (Space -> Пробел, Up Arrow -> Стрелка Вверх). Every word of a key or button name starts with a capital letter.
-A missing key keeps the game's English name, so gamepad and Steam Input names need no keys.
+A missing key keeps the game's English name, so gamepad and Steam Input names need no keys. The name `Menu` is never
+looked up: the keyboard's context-menu key and a gamepad's Menu button share it, and gamepad names stay as they are.
 
 ## 3. How a text gets onto a game object: the C# tables
 
@@ -159,12 +165,13 @@ items **in the game's order**; item N changes the game's text item N:
 | `textKey` | the key of the text in `Subtitles_Russian.json`. A value that is not a key is shown as it is (the lab zone numbers use `"1"`..`"4"`). |
 | `position` | the text box's position on the 256x256 poster in pixels (the game sets it as the box's `anchoredPosition`: `x` to the right, `z` upwards) |
 | `size` | the text box's width (`x`) and height (`z`) in pixels |
-| `fontSize` | font size in points |
+| `fontSize` | font size in points; the checker requires a whole number above 0 (stricter than the game, whose own default is 0) |
 | `color` | text colour, each channel 0..1 |
 | `fontName` | optional: a game font (`COMIC_18_Pro`) or `CyrillicPlus:<font>:<size>[:<render mode>]`, a font baked at exactly that size from CyrillicPlus 1.3 (`ComicSans`, `ComicSansBold`, `LiberationSans`, `SansSerif`) |
 | `fallbackFontName`, `fallbackFontSize` | optional: used when `fontName` cannot be made (an older CyrillicPlus) |
 
-Other fields written by the poster exporter (`font`, `style`, `alignment`) are ignored. An empty `items` list changes
+Other fields written by the poster exporter (`font`, `style`, `alignment`) are not applied: `font` is ignored, and an
+item whose `style` or `alignment` differs from the game's value is only listed in the log's `Posters:` summary line. An empty `items` list changes
 nothing. Tutorial posters that name a control (the game marks them "show input") keep the game's text format
 `<text with {0}>/<action>/<action>...`: the game splits the text at `/` and puts the control's name into `{0}`, so keep
 the `/` parts exactly as they are. The owner's rule: poster text

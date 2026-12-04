@@ -7,7 +7,9 @@ namespace TWGSRussifier.API
     /// <summary>
     /// The mod's BepInEx config (BepInEx\config\twgs.plus.russifier.cfg). Entries of 1.6.0:
     /// [General] Enable Textures, Enable Sounds, Verbose Logging (was "Enable Logging" up to 1.5.5; migrated by
-    /// <see cref="ConfigMigration"/>); [Development] Enable Dev Mode (Debug builds only).
+    /// <see cref="ConfigMigration"/>); [Language] Game Language (bound by <see cref="LanguageGate"/>);
+    /// [Development] Enable Dev Mode (Debug builds only). The update check has no entry (owner decision 3); the test
+    /// harness turns it off with the environment variable TWGS_RUSSIFIER_UPDATE_CHECK=0.
     /// </summary>
     public static class ConfigManager
     {

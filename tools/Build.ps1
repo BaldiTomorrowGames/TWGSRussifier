@@ -167,9 +167,18 @@ if (-not $DataOnly -and -not $SkipBuild) {
         # The extra backslash keeps the closing quote of a path with spaces (Windows PowerShell's argument quoting).
         $buildArgs += ('-p:DependenciesDir=' + $dep + '\')
     }
-    & dotnet @buildArgs
-    if ($LASTEXITCODE -ne 0) {
-        Write-Bad "dotnet build failed (exit code $LASTEXITCODE)"
+    # dotnet resolves global.json (the SDK pin) from the current folder, so it runs from the repository root, not
+    # from wherever the caller stands.
+    Push-Location $RepoRoot
+    try {
+        & dotnet @buildArgs
+        $buildExit = $LASTEXITCODE
+    }
+    finally {
+        Pop-Location
+    }
+    if ($buildExit -ne 0) {
+        Write-Bad "dotnet build failed (exit code $buildExit)"
         exit 1
     }
     Write-Ok 'build succeeded with 0 warnings'
