@@ -198,7 +198,8 @@ namespace TWGSRussifier.API
         {
             try
             {
-                return string.Format(value, args);
+                // Plural forms (stage 7): a bound text with [[i:one|few|many]] gets its word forms from the arguments.
+                return string.Format(TWGSRussifier.Text.PluralFormat.Resolve(value, args), args);
             }
             catch (FormatException e)
             {

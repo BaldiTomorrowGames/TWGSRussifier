@@ -67,6 +67,11 @@ namespace TWGSRussifier
             {
                 API.Logger.Info($"Loading the localization folder {langPath}");
                 AssetLoader.LoadLocalizationFolder(langPath, Language.English);
+
+                // Plural forms (stage 7): after the folder is queued, so the callback's fallback texts overwrite the raw
+                // [[i:one|few|many]] markup; then the game methods that format those texts are redirected.
+                API.PluralLocalization.Register(langPath, Language.English);
+                Patches.PluralCallSites.Apply(harmonyInstance);
             }
             else
             {
