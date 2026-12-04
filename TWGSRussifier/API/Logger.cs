@@ -5,7 +5,7 @@ namespace TWGSRussifier.API
 {
     /// <summary>
     /// The mod's log, written to the BepInEx log (LogOutput.log).
-    /// Warnings and errors are always written. Debug and info messages only when "Enable Logging" is on in the config.
+    /// Warnings and errors are always written. Debug and info messages only when "Verbose Logging" is on in the config.
     /// Messages are in English and name what they are about (file, object, key), so no caller lookup is needed.
     /// </summary>
     public static class Logger
@@ -18,7 +18,7 @@ namespace TWGSRussifier.API
         }
 
         /// <summary>True when the verbose (debug/info) messages are written.</summary>
-        public static bool VerboseEnabled => ConfigManager.EnableLogging != null && ConfigManager.EnableLogging.Value;
+        public static bool VerboseEnabled => ConfigManager.VerboseLogging != null && ConfigManager.VerboseLogging.Value;
 
         public static void Debug(string message)
         {
