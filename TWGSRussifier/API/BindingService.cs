@@ -46,16 +46,27 @@ namespace TWGSRussifier.API
 
             string scene = root.gameObject.scene.IsValid() ? root.gameObject.scene.name : "<prefab>";
             int applied = 0;
-            foreach (BindingEntry entry in table.Entries)
+            // The hooks call this from Harmony prefixes and postfixes of game methods. An exception must never stop the
+            // game's screen (a throwing prefix skips the original method, a throwing postfix skips later postfixes), so
+            // it is logged as an error and the rest of the table is left as it is.
+            try
             {
-                Transform? target = entry.Path.Length == 0 ? root : root.Find(entry.Path);
-                if (target == null)
+                foreach (BindingEntry entry in table.Entries)
                 {
-                    WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}, root {root.name}): object not found: {entry.Path}");
-                    continue;
-                }
+                    Transform? target = entry.Path.Length == 0 ? root : root.Find(entry.Path);
+                    if (target == null)
+                    {
+                        WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}, root {root.name}): object not found: {entry.Path}");
+                        continue;
+                    }
 
-                if (ApplyEntry(table, scene, target, entry)) applied++;
+                    if (ApplyEntry(table, scene, target, entry)) applied++;
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Error($"Binding table '{table.Name}' failed on {root.name} (scene {scene}) after {applied} entries.", e);
+                return;
             }
 
             Logger.Info($"Binding table '{table.Name}' applied to {root.name} (scene {scene}): {applied} of {table.Entries.Length} entries.");

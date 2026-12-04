@@ -29,6 +29,8 @@ namespace TWGSRussifier.API
             public bool NameFound;
             /// <summary>Reasons a game texture of this name was not replaced (size, format, mipmaps), without repeats.</summary>
             public readonly HashSet<string> Rejects = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>Texture formats the file could not be converted to; not tried again.</summary>
+            public readonly HashSet<TextureFormat> FailedFormats = new HashSet<TextureFormat>();
         }
 
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -149,17 +151,23 @@ namespace TWGSRussifier.API
         private Texture2D? SourceIn(Entry entry, TextureFormat format)
         {
             if (entry.ByFormat.TryGetValue(format, out Texture2D converted)) return converted;
+            // A format that failed once fails again; do not convert (and allocate a copy) on every scene load.
+            if (entry.FailedFormats.Contains(format)) return null;
 
+            Texture2D? copy = null;
             try
             {
                 // AttemptConvertTo destroys its input, so it gets a copy of the kept image.
-                var copy = new Texture2D(entry.Source.width, entry.Source.height, entry.Source.format, false);
+                copy = new Texture2D(entry.Source.width, entry.Source.height, entry.Source.format, false);
                 copy.SetPixels32(entry.Source.GetPixels32());
                 copy.Apply();
                 converted = AssetLoader.AttemptConvertTo(copy, format);
             }
             catch (Exception e)
             {
+                // The copy may already be destroyed by AttemptConvertTo (Unity's null check covers that).
+                if (copy != null) UnityEngine.Object.Destroy(copy);
+                entry.FailedFormats.Add(format);
                 Reject(entry, $"conversion to {format} failed ({e.GetType().Name}: {e.Message})");
                 return null;
             }
