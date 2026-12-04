@@ -15,7 +15,8 @@ namespace TWGSRussifier.API
     ///   SoundObject.soundClip, matched by the sound object's name or by its clip's name;
     ///   AudioSource.clip, matched by the clip's name (main-menu exit phrase, name-entry greeting);
     ///   serialized AudioClip / AudioClip[] fields of the game's components and assets (NameManager.audWelcome ...).
-    /// Names are compared case-insensitively. Only clips that come from the game's assets are swapped.
+    /// Names are compared case-insensitively, after <see cref="ClipNames.ForMatching"/> (a Time Acceleration suffix is
+    /// ignored). Only clips that come from the game's assets are swapped.
     /// </summary>
     internal sealed class SoundReplacer
     {
@@ -202,9 +203,11 @@ namespace TWGSRussifier.API
             return entry.Clip;
         }
 
-        private Entry? Find(string name)
+        private Entry? Find(string? name)
         {
-            return name != null && _entries.TryGetValue(name, out Entry entry) ? entry : null;
+            // A clip renamed by Time Acceleration ("..._TimeAcceleration_x3") is looked up by its original name.
+            string? key = ClipNames.ForMatching(name);
+            return key != null && _entries.TryGetValue(key, out Entry entry) ? entry : null;
         }
 
         private bool IsOwn(AudioClip clip) => _ownIds.Contains(clip.GetInstanceID());
