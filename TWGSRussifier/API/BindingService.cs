@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
 using TMPro;
@@ -109,6 +110,7 @@ namespace TWGSRussifier.API
                 if (target is RectTransform rect)
                 {
                     if (entry.AnchoredPosition.HasValue) rect.anchoredPosition = entry.AnchoredPosition.Value;
+                    if (entry.AnchoredShift.HasValue || entry.KnownAnchoredPosition.HasValue) ok &= ApplyShift(table, scene, rect, entry);
                     if (entry.SizeDelta.HasValue) rect.sizeDelta = entry.SizeDelta.Value;
                     if (entry.OffsetMin.HasValue) rect.offsetMin = entry.OffsetMin.Value;
                     if (entry.OffsetMax.HasValue) rect.offsetMax = entry.OffsetMax.Value;
@@ -147,6 +149,36 @@ namespace TWGSRussifier.API
             if (entry.Key != null) ok &= BindKey(table, scene, text, entry);
             return ok;
         }
+
+        /// <summary>
+        /// Moves the rect by <see cref="BindingEntry.AnchoredShift"/> when it is at the game's known position; leaves an
+        /// already shifted rect alone; at any other position leaves it and warns once with the found value.
+        /// </summary>
+        private static bool ApplyShift(BindingTable table, string scene, RectTransform rect, BindingEntry entry)
+        {
+            if (!entry.AnchoredShift.HasValue || !entry.KnownAnchoredPosition.HasValue || entry.AnchoredPosition.HasValue)
+            {
+                WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}': {entry.Path} needs both a shift and a known position, without an absolute position; its shift is not applied.");
+                return false;
+            }
+
+            Vector2 found = rect.anchoredPosition, known = entry.KnownAnchoredPosition.Value, shift = entry.AnchoredShift.Value;
+            switch (LayoutShift.Decide(found.x, found.y, known.x, known.y, shift.x, shift.y))
+            {
+                case LayoutShiftDecision.Shift:
+                    rect.anchoredPosition = found + shift;
+                    return true;
+                case LayoutShiftDecision.AlreadyShifted:
+                    return true;
+                default:
+                    WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}' (scene {scene}): {entry.Path} is at {Point(found)}, " +
+                        $"not the game's {Point(known)}; it is left where it is (game update or another mod?).");
+                    return false;
+            }
+        }
+
+        private static string Point(Vector2 v) =>
+            "(" + v.x.ToString("0.##", CultureInfo.InvariantCulture) + ", " + v.y.ToString("0.##", CultureInfo.InvariantCulture) + ")";
 
         private static bool BindKey(BindingTable table, string scene, TMP_Text text, BindingEntry entry)
         {

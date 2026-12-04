@@ -71,6 +71,15 @@ namespace TWGSRussifier.API
         public object[]? FormatArgs { get; set; }
 
         public Vector2? AnchoredPosition { get; set; }
+
+        /// <summary>
+        /// A relative move of anchoredPosition, applied only when the object is at <see cref="KnownAnchoredPosition"/>
+        /// (the game's own value; <see cref="LayoutShift"/>). At any other position nothing is moved and one warning
+        /// with the found value is logged. Both must be set; not combined with <see cref="AnchoredPosition"/>.
+        /// </summary>
+        public Vector2? AnchoredShift { get; set; }
+        public Vector2? KnownAnchoredPosition { get; set; }
+
         public Vector2? SizeDelta { get; set; }
         public Vector2? OffsetMin { get; set; }
         public Vector2? OffsetMax { get; set; }
@@ -85,7 +94,8 @@ namespace TWGSRussifier.API
         public float? AutoSizeMax { get; set; }
 
         public bool HasAutoSize => AutoSizeMin.HasValue && AutoSizeMax.HasValue;
-        public bool HasRect => AnchoredPosition.HasValue || SizeDelta.HasValue || OffsetMin.HasValue || OffsetMax.HasValue;
+        public bool HasRect => AnchoredPosition.HasValue || AnchoredShift.HasValue || KnownAnchoredPosition.HasValue
+                               || SizeDelta.HasValue || OffsetMin.HasValue || OffsetMax.HasValue;
         public bool HasText => Key != null || FontSize.HasValue || Alignment.HasValue || WordWrapping.HasValue || AutoSizeMin.HasValue || AutoSizeMax.HasValue;
     }
 }

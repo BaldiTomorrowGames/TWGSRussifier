@@ -29,11 +29,14 @@ namespace TWGSRussifier.Tables
         /// board's right frame (steps 11 and 12, 960x720: 8 px of dark gap on the left, 0 px on the right). The box is
         /// moved 2 units to the left, which gives equal gaps of about 4 px (owner's choice, 2026-12-04). Applied when the
         /// bonus is awarded, so the win and lose lines that the game writes into the same box keep the game's position.
+        /// The move is relative and only from the game's known position: a box found elsewhere (game update, another mod)
+        /// is left alone with one warning.
         /// </summary>
         public static readonly BindingTable PerfectBonus = new BindingTable("perfect-bonus",
             new BindingEntry("ResultsCanvas/ChalkBoard/PerfectBonus")
             {
-                AnchoredPosition = new Vector2(-2f, -76f)
+                KnownAnchoredPosition = new Vector2(0f, -76f),
+                AnchoredShift = new Vector2(-2f, 0f)
             });
     }
 }
