@@ -26,13 +26,15 @@ namespace TWGSRussifier.Options
         // description takes four lines in Russian and three in English (25 units each), so the label, the selector and
         // the note sit lower than before; measured in step 14 in both menus, both languages, 4:3 and 16:9.
         private static readonly Vector3 DescriptionPosition = new Vector3(0f, 36f);
-        private static readonly Vector2 DescriptionSize = new Vector2(340f, 100f);
+        // The boxes are 4 units taller than the lines (4 x 25 and 2 x 25): with the exact height TMP reports the text as
+        // overflowing. The texts are centred, so the extra height does not move a pixel.
+        private static readonly Vector2 DescriptionSize = new Vector2(340f, 104f);
         private static readonly Vector3 LabelPosition = new Vector3(0f, -40f);
         private static readonly Vector3 SelectorPosition = new Vector3(0f, -78f);
         private const float SelectorHalfWidth = 95f;
         private static readonly Vector2 ValueSize = new Vector2(150f, 32f);
         private static readonly Vector3 RestartNotePosition = new Vector3(0f, -130f);
-        private static readonly Vector2 RestartNoteSize = new Vector2(340f, 50f);
+        private static readonly Vector2 RestartNoteSize = new Vector2(340f, 54f);
         private const BaldiFonts SmallTextFont = BaldiFonts.ComicSans18;
         // OWNER CHOICE: colour of the restart note (dark red, like a warning; the rest of the page is black).
         private static readonly Color RestartNoteColor = new Color(0.65f, 0f, 0f, 1f);
