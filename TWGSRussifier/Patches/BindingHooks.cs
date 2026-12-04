@@ -1,6 +1,8 @@
+using System.Reflection;
 using HarmonyLib;
 using TWGSRussifier.API;
 using TWGSRussifier.Tables;
+using UnityEngine;
 
 namespace TWGSRussifier.Patches
 {
@@ -55,6 +57,95 @@ namespace TWGSRussifier.Patches
             private static void Postfix(ElevatorScreen __instance)
             {
                 BindingService.Apply(__instance, ElevatorTables.Elevator);
+            }
+        }
+
+        /// <summary>
+        /// Endless-mode score screen: right before the game switches it on, for every EndlessGameManager whatever its
+        /// prefab (RestartLevel is the one method that shows the screen; the manager calls it after the last life).
+        /// The screen is inactive here, so its texts translate when the game activates it in the same call.
+        /// </summary>
+        [HarmonyPatch(typeof(EndlessGameManager), "RestartLevel")]
+        private static class EndlessGameManagerRestartLevel
+        {
+            [HarmonyPrefix]
+            private static void Prefix(EndlessGameManager __instance)
+            {
+                BindingService.Apply(__instance, EndlessTables.Score);
+            }
+        }
+
+        /// <summary>
+        /// Tutorial results screen: right before TutorialGameManager.LoadNextLevel switches it on.
+        /// </summary>
+        [HarmonyPatch(typeof(TutorialGameManager), "LoadNextLevel")]
+        private static class TutorialGameManagerLoadNextLevel
+        {
+            [HarmonyPrefix]
+            private static void Prefix(TutorialGameManager __instance)
+            {
+                BindingService.Apply(__instance, EndScreenTables.Tutorial);
+            }
+        }
+
+        /// <summary>
+        /// Ending: the fake error screen is switched on from a coroutine (FreakOut) that has no method of its own to
+        /// hook, so the table is applied when the manager is initialized, long before the screen is shown. In free mode
+        /// the game destroys the manager in this same call; binding the doomed object is harmless.
+        /// </summary>
+        [HarmonyPatch(typeof(PlaceholderWinManager), "Initialize")]
+        private static class PlaceholderWinManagerInitialize
+        {
+            [HarmonyPostfix]
+            private static void Postfix(PlaceholderWinManager __instance)
+            {
+                BindingService.Apply(__instance, EndScreenTables.EndingError);
+            }
+        }
+
+        /// <summary>
+        /// Challenge win screen: before ChallengeWin.Start switches its canvas on (each challenge manager activates its
+        /// ChallengeWin object when the challenge is won).
+        /// </summary>
+        [HarmonyPatch(typeof(ChallengeWin), "Start")]
+        private static class ChallengeWinStart
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ChallengeWin __instance)
+            {
+                BindingService.Apply(__instance, EndScreenTables.ChallengeWin);
+            }
+        }
+
+        /// <summary>
+        /// Picnic Panic: once per minigame start, when its controller is initialized (MinigameBase.Initialize calls it
+        /// before the title screen), long before the first score indicator. 1.5.5 resized the indicator three times,
+        /// 0.5, 1.5 and 3.5 s after MinigameBase.StartMinigame, and found the minigame by its object name.
+        /// </summary>
+        [HarmonyPatch(typeof(PicnicPanic.Minigame_Picnic), "Initialize")]
+        private static class MinigamePicnicInitialize
+        {
+            [HarmonyPostfix]
+            private static void Postfix(MinigameBase minigameBase)
+            {
+                BindingService.Apply(minigameBase, MinigameTables.PicnicPanic);
+            }
+        }
+
+        /// <summary>
+        /// Lab teleporter room labels, in every level that has the room. The root is the function's own reference to
+        /// its objects (moved under the room in this call), so it does not depend on where the game puts them.
+        /// </summary>
+        [HarmonyPatch(typeof(TeleporterRoomFunction), "Initialize")]
+        private static class TeleporterRoomFunctionInitialize
+        {
+            private static readonly FieldInfo? TeleporterObjectsField = AccessTools.Field(typeof(TeleporterRoomFunction), "teleporterObjects");
+
+            [HarmonyPostfix]
+            private static void Postfix(TeleporterRoomFunction __instance)
+            {
+                // A missing field (game update) gives a null root, which BindingService reports as a warning.
+                BindingService.Apply(TeleporterObjectsField?.GetValue(__instance) as Transform, TeleporterTables.Labels);
             }
         }
     }

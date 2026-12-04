@@ -91,6 +91,17 @@ namespace TWGSRussifier.API
             if (entry.FontSize.HasValue) text.fontSize = entry.FontSize.Value;
             if (entry.Alignment.HasValue) text.alignment = entry.Alignment.Value;
             if (entry.WordWrapping.HasValue) text.enableWordWrapping = entry.WordWrapping.Value;
+            if (entry.HasAutoSize)
+            {
+                text.enableAutoSizing = true;
+                text.fontSizeMin = entry.AutoSizeMin!.Value;
+                text.fontSizeMax = entry.AutoSizeMax!.Value;
+            }
+            else if (entry.AutoSizeMin.HasValue || entry.AutoSizeMax.HasValue)
+            {
+                WarnOnce(table, scene, entry.Path, $"Binding table '{table.Name}': {entry.Path} sets only one auto-size bound; auto-size is not applied.");
+                ok = false;
+            }
 
             if (entry.Key != null) ok &= BindKey(table, scene, text, entry);
             return ok;
