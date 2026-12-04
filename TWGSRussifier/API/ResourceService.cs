@@ -12,7 +12,8 @@ namespace TWGSRussifier.API
     /// The mod's textures and sounds. <see cref="LoadAndApply"/> is the single entry point (called once from the Dev
     /// API's assets-loaded event): it reads every file once, applies it to everything loaded, writes the resource
     /// report and then applies the same files again after every scene load, because Unity reloads a scene's own assets
-    /// (main-menu buttons, the credits picture, sound objects) with their original data.
+    /// (main-menu buttons, the credits picture, sound objects) with their original data. After the first pass only the
+    /// textures written then and the scene-only textures are written again (see <see cref="TextureReplacer.ApplyAll"/>).
     /// </summary>
     internal static class ResourceService
     {
@@ -112,6 +113,13 @@ namespace TWGSRussifier.API
                 int sounds = _sounds?.ApplyAll(where) ?? 0;
                 var now = Unmatched();
                 Logger.Info($"Scene {scene.name} loaded: {textures} game textures written, {sounds} sound references changed.");
+                if (_textures != null && _textures.SkippedLater > 0)
+                {
+                    // Not the game's: created after loading (another mod's or a user's texture with a mod file's name).
+                    Logger.Info($"Scene {scene.name}: {_textures.SkippedLater} textures named like mod files appeared after loading and were left alone: " +
+                                string.Join(", ", _textures.SkippedNames) + ".");
+                }
+
                 foreach (string file in before.Except(now))
                 {
                     Logger.Info($"{file} matched for the first time in scene {scene.name}.");

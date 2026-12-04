@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using MTM101BaldAPI.AssetTools;
+using TWGSRussifier.Tables;
 using UnityEngine;
 
 namespace TWGSRussifier.API
@@ -35,6 +36,9 @@ namespace TWGSRussifier.API
 
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly HashSet<int> _ownIds = new HashSet<int>();
+        /// <summary>Instance ids of every game texture written so far (the first pass, then scene-only textures).</summary>
+        private readonly HashSet<int> _knownTargets = new HashSet<int>();
+        private bool _firstPassDone;
 
         public IEnumerable<Entry> Entries => _entries.Values;
         public int FileCount => _entries.Count;
@@ -92,18 +96,39 @@ namespace TWGSRussifier.API
 
         /// <summary>
         /// Replaces every loaded game texture whose name has a file. Returns the number of game textures written.
+        ///
+        /// The first call (the end of loading) takes every texture of a matching name: these are the game's textures.
+        /// Later calls (after scene loads, when Unity has reloaded a scene's textures with their original pixels) write
+        /// only into the textures replaced before (same instance id) and into textures of
+        /// <see cref="ResourceTables.SceneOnlyTextures"/> (game textures that exist only in their own scene). A texture
+        /// created later with a mod file's name (another mod's or a user's file, for example a Level Studio poster
+        /// named like a mod texture) is not the game's and is left alone; <see cref="SkippedLater"/> counts them.
         /// </summary>
         public int ApplyAll(string where)
         {
             int written = 0;
+            SkippedLater = 0;
+            SkippedNames.Clear();
             if (_entries.Count == 0) return 0;
 
+            bool firstPass = !_firstPassDone;
+            _firstPassDone = true;
             foreach (Texture2D target in Resources.FindObjectsOfTypeAll<Texture2D>())
             {
-                if (target == null || _ownIds.Contains(target.GetInstanceID())) continue;
+                if (target == null) continue;
+                int id = target.GetInstanceID();
+                if (_ownIds.Contains(id)) continue;
                 if (!_entries.TryGetValue(target.name, out Entry entry)) continue;
+                if (!firstPass && !_knownTargets.Contains(id) && !ResourceTables.SceneOnlyTextures.ContainsKey(entry.Name))
+                {
+                    SkippedLater++;
+                    SkippedNames.Add(entry.Name);
+                    continue;
+                }
+
                 entry.NameFound = true;
                 if (!Replace(entry, target)) continue;
+                _knownTargets.Add(id);
                 written++;
                 // A file counts as used only once a replacement succeeded; a file whose every game texture refused
                 // it is reported as rejected.
@@ -112,6 +137,12 @@ namespace TWGSRussifier.API
 
             return written;
         }
+
+        /// <summary>Textures the last <see cref="ApplyAll"/> left alone because they appeared after loading.</summary>
+        public int SkippedLater { get; private set; }
+
+        /// <summary>The names of those textures (sorted for the log).</summary>
+        public readonly SortedSet<string> SkippedNames = new SortedSet<string>(StringComparer.Ordinal);
 
         private bool Replace(Entry entry, Texture2D target)
         {
