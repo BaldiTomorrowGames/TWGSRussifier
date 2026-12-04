@@ -16,8 +16,9 @@ namespace TWGSRussifier.API
     /// ({m_FileID, m_PathID}) are left-overs of a JsonUtility dump and are ignored.
     ///
     /// Every field is optional: a missing field keeps the game's value (1.5.5 read the file with JsonUtility, which set a
-    /// missing color to transparent black and a missing key to an empty string). 1.5.5 ignored style and alignment;
-    /// they are applied now when present.
+    /// missing color to transparent black and a missing key to an empty string). Style and alignment are read and
+    /// checked; they are applied only when <see cref="PosterService.ApplyStyleAndAlignment"/> is true. It is false, so,
+    /// as in 1.5.5, the game's own style and alignment stay (the summary line lists every item whose values differ).
     /// </summary>
     internal sealed class PosterFileData
     {

@@ -83,7 +83,7 @@ namespace TWGSRussifier.API
                     {
                         PosterItemData? item = data.Items[i];
                         if (item == null || game[i] == null) continue;
-                        ApplyItem(poster.name, i, item, game[i], allFonts, styleChanges);
+                        if (ApplyItem(poster.name, i, item, game[i], allFonts, styleChanges)) warnings++;
                     }
 
                     applied++;
@@ -115,7 +115,8 @@ namespace TWGSRussifier.API
                              (styleChanges.Count > 0 ? ": " + string.Join(", ", styleChanges.ToArray()) : "."));
         }
 
-        private static void ApplyItem(string poster, int index, PosterItemData item, PosterTextData target, TMP_FontAsset[] allFonts, List<string> styleChanges)
+        /// <returns>True when a warning was logged (the item's font was not available).</returns>
+        private static bool ApplyItem(string poster, int index, PosterItemData item, PosterTextData target, TMP_FontAsset[] allFonts, List<string> styleChanges)
         {
             if (item.TextKey != null) target.textKey = item.TextKey;
             if (item.Position?.X != null && item.Position.Z != null) target.position = new IntVector2(item.Position.X.Value, item.Position.Z.Value);
@@ -136,13 +137,13 @@ namespace TWGSRussifier.API
                 if (ApplyStyleAndAlignment) target.alignment = (TextAlignmentOptions)item.Alignment.Value;
             }
 
-            if (string.IsNullOrEmpty(item.FontName)) return;
+            if (string.IsNullOrEmpty(item.FontName)) return false;
 
             TMP_FontAsset? font = PosterFonts.Resolve(item.FontName!, allFonts);
             if (font != null)
             {
                 target.font = font;
-                return;
+                return false;
             }
 
             // Fallback (for example CyrillicPlus older than 1.3 cannot bake the font).
@@ -155,6 +156,7 @@ namespace TWGSRussifier.API
 
             Logger.Warning($"Poster {poster} item {index}: font '{item.FontName}' not available, " +
                            (fallback != null ? $"using the fallback '{fallback.name}'." : "keeping the poster's own font."));
+            return true;
         }
     }
 }
