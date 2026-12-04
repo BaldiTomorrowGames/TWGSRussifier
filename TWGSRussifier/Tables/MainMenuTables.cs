@@ -57,6 +57,22 @@ namespace TWGSRussifier.Tables
         public static readonly BindingTable PickEndlessMap = new BindingTable("pick-endless-map",
             new BindingEntry("Text (TMP)") { Key = "TWGS_Menu_EndlessMapText" });
 
+        /// <summary>The About screen: every text is baked English text with no game key, and the game never writes them
+        /// from code. The anniversary and roadmap buttons are switched off in the scene data; they are keyed anyway so
+        /// that they are Russian if a game update shows them. The save-folder text box is narrowed from 200 to 150 px
+        /// (1.5.5's value, which the Russian line breaks are made for). 1.5.5 bound this screen each time it was switched
+        /// on; the binding at scene load gives the same result before the screen is first shown.</summary>
+        public static readonly BindingTable About = new BindingTable("about",
+            new BindingEntry("DevUpdateTitle") { Key = "TWGS_About_DevUpdateTitle" },
+            new BindingEntry("DevUpdateText") { Key = "TWGS_About_DevUpdateText" },
+            new BindingEntry("Credits") { Key = "TWGS_About_CreditsText" },
+            new BindingEntry("WebsiteButton") { Key = "TWGS_About_WebsiteButtonText" },
+            new BindingEntry("DevlogsButton") { Key = "TWGS_About_DevlogsButtonText" },
+            new BindingEntry("BugsButton") { Key = "TWGS_About_BugsButtonText" },
+            new BindingEntry("SaveFolderButton") { Key = "TWGS_About_SaveFolderButtonText", SizeDelta = new Vector2(150f, 50f) },
+            new BindingEntry("AnniversaryButton") { Key = "TWGS_About_AnniversaryButtonText" },
+            new BindingEntry("RoadmapButton") { Key = "TWGS_About_RoadmapButtonText" });
+
         /// <summary>Root object name -> table, in the order they are applied.</summary>
         public static readonly SceneRootBinding[] Roots =
         {
@@ -66,6 +82,7 @@ namespace TWGSRussifier.Tables
             new SceneRootBinding("HideSeekMenu", HideSeekMenu),
             new SceneRootBinding("PickChallenge", PickChallenge),
             new SceneRootBinding("PickEndlessMap", PickEndlessMap),
+            new SceneRootBinding("About", About),
         };
     }
 }

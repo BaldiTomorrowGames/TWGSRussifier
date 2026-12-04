@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using TWGSRussifier.API;
@@ -18,7 +20,8 @@ namespace TWGSRussifier.Patches
         /// <summary>
         /// Scene tables: applied after every load of their scene. Unity raises <c>sceneLoaded</c> after the scene's
         /// active objects have woken and before their <c>Start</c>; in the main menu every bound screen is still
-        /// inactive then (MenuInitializer.Start switches the first one on), so nothing is shown before the binding.
+        /// inactive then (MenuInitializer.Start switches the first one on), and in the credits only the first canvas is
+        /// active and nothing has been drawn yet, so nothing is shown before the binding.
         /// Called once from the plugin's Awake.
         /// </summary>
         public static void RegisterSceneTables()
@@ -33,13 +36,20 @@ namespace TWGSRussifier.Patches
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
+        /// <summary>Scene name -> the tables of its root objects.</summary>
+        private static readonly Dictionary<string, SceneRootBinding[]> SceneTables = new Dictionary<string, SceneRootBinding[]>(StringComparer.Ordinal)
+        {
+            { MainMenuTables.SceneName, MainMenuTables.Roots },
+            { CreditsTables.SceneName, CreditsTables.Roots },
+        };
+
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.name != MainMenuTables.SceneName) return;
+            if (!SceneTables.TryGetValue(scene.name, out SceneRootBinding[] roots)) return;
 
             try
             {
-                BindingService.ApplyToScene(scene, MainMenuTables.Roots);
+                BindingService.ApplyToScene(scene, roots);
             }
             catch (System.Exception e)
             {
