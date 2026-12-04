@@ -38,21 +38,15 @@ namespace TWGSRussifier.API
     internal static class UpdateCheckLogic
     {
         /// <summary>Environment variable that turns the network request off when it is "0", "false", "off" or "no"
-        /// (any case). Meant for the test harness; players use the config entry.</summary>
+        /// (any case). Meant for the test harness only: there is no player-visible switch (owner decision 3).</summary>
         public const string DisableEnvironmentVariable = "TWGS_RUSSIFIER_UPDATE_CHECK";
 
         private static readonly Regex TagPattern = new Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.CultureInvariant);
 
-        /// <summary>True when the check may contact the network: the config entry is on and the environment variable
-        /// does not say otherwise. <paramref name="reason"/> names what turned it off.</summary>
-        public static bool IsEnabled(bool configValue, string? environmentValue, out string reason)
+        /// <summary>True when the check may contact the network: the environment variable does not turn it off.
+        /// <paramref name="reason"/> names what turned it off.</summary>
+        public static bool IsEnabled(string? environmentValue, out string reason)
         {
-            if (!configValue)
-            {
-                reason = "the config entry [Updates] Check For Updates is false";
-                return false;
-            }
-
             if (environmentValue != null)
             {
                 string value = environmentValue.Trim().ToLowerInvariant();

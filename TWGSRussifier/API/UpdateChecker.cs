@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -13,7 +12,8 @@ namespace TWGSRussifier.API
     /// The code runs as a coroutine on the plugin object with UnityWebRequest: nothing blocks the main thread, the
     /// result is handled on the main thread, the request gives up after <see cref="TimeoutSeconds"/> seconds, and a
     /// failure is one warning line.
-    /// A test-harness switch (config entry or environment variable, default on) turns the network request off.
+    /// Only the test harness can turn the network request off (environment variable
+    /// <see cref="UpdateCheckLogic.DisableEnvironmentVariable"/>); there is no player-visible switch.
     /// </summary>
     public static class UpdateChecker
     {
@@ -28,7 +28,6 @@ namespace TWGSRussifier.API
         private enum State { NotStarted, Running, Finished }
 
         private static State _state = State.NotStarted;
-        private static ConfigEntry<bool>? _checkEntry;
 
         public static bool IsUpdateAvailable { get; private set; }
         public static string LatestVersionString { get; private set; } = string.Empty;
@@ -42,23 +41,14 @@ namespace TWGSRussifier.API
             return ReleasesPageUrl;
         }
 
-        /// <summary>Called once from the plugin's Awake.</summary>
-        public static void BindConfig(ConfigFile config)
-        {
-            _checkEntry = config.Bind("Updates", "Check For Updates", true,
-                "Ask GitHub once per game session (when the main menu is first shown) whether a newer version of the mod exists. " +
-                "The test harness may turn it off; the environment variable " + UpdateCheckLogic.DisableEnvironmentVariable + "=0 does the same.");
-        }
-
         /// <summary>Starts the check the first time it is called in a game session; later calls do nothing.
         /// <paramref name="host"/> runs the coroutine: the plugin object, which survives scene loads.</summary>
         public static void StartOnce(MonoBehaviour host)
         {
             if (_state != State.NotStarted) return;
 
-            bool configValue = _checkEntry == null || _checkEntry.Value;
             string? environmentValue = Environment.GetEnvironmentVariable(UpdateCheckLogic.DisableEnvironmentVariable);
-            if (!UpdateCheckLogic.IsEnabled(configValue, environmentValue, out string reason))
+            if (!UpdateCheckLogic.IsEnabled(environmentValue, out string reason))
             {
                 _state = State.Finished;
                 Logger.ForceInfo("Update check skipped: " + reason + ".");
@@ -75,7 +65,6 @@ namespace TWGSRussifier.API
             {
                 request.timeout = TimeoutSeconds;
                 request.SetRequestHeader("User-Agent", UserAgent);
-                request.SetRequestHeader("Accept", "application/vnd.github+json");
 
                 yield return request.SendWebRequest();
 

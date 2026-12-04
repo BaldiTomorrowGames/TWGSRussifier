@@ -55,7 +55,7 @@ namespace TWGSRussifier.UI
             new ModInfoLink("DiscordButton", "TWGS_Menu_Discord", "Discord", "https://discord.gg/cGmxrmp5Tj"),
             new ModInfoLink("GameBananaButton", "TWGS_Menu_GameBanana", "GameBanana", "https://gamebanana.com/mods/597541"),
             new ModInfoLink("YouTubeButton", "TWGS_Menu_YouTube", "YouTube", "https://www.youtube.com/@DragTors"),
-            new ModInfoLink("GithubButton", "TWGS_Menu_Github", "Github", "https://github.com/BaldiTomorrowGames/TWGSRussifier"),
+            new ModInfoLink("GithubButton", "TWGS_Menu_Github", "GitHub", "https://github.com/BaldiTomorrowGames/TWGSRussifier"),
         }.AsReadOnly();
 
         /// <summary>The text of a key: <paramref name="localized"/> is what LocalizationManager returned, which is the

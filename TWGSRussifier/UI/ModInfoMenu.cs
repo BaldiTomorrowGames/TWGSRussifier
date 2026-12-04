@@ -27,7 +27,7 @@ namespace TWGSRussifier.UI
     /// </summary>
     internal sealed class ModInfoMenu : MonoBehaviour
     {
-        public const string RootName = "TWGS_ModInfo";
+        public const string RootName = "TWGS_ModInfo"; // data-check: not a key (an object name)
         public const string ButtonName = "ModInfo";
         public const string ArrowName = "DropdownArrow";
         public const string PanelName = "SocialLinksPanel";
@@ -75,6 +75,7 @@ namespace TWGSRussifier.UI
         private bool _initialized;
         private bool _noticePlaced;
         private bool _formatWarned;
+        private static bool _noHostWarned;
         private string _placedButtonText = string.Empty;
 
         public bool LinksOpen => _panel != null && _panel.activeSelf;
@@ -266,7 +267,15 @@ namespace TWGSRussifier.UI
             SetLinksOpen(false);
             // Also when the notice is already up (shown while the menu was hidden): this is where it gets its place.
             if (UpdateChecker.IsUpdateAvailable || _notice.gameObject.activeSelf) ShowUpdateNotice();
-            if (TPPlugin.Instance != null) UpdateChecker.StartOnce(TPPlugin.Instance);
+            if (TPPlugin.Instance != null)
+            {
+                UpdateChecker.StartOnce(TPPlugin.Instance);
+            }
+            else if (!_noHostWarned)
+            {
+                _noHostWarned = true;
+                API.Logger.Warning("Main menu: the plugin object is missing, so the update check cannot start.");
+            }
         }
 
         private void OnUpdateCheckFinished()
