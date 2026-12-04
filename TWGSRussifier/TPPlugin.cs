@@ -54,6 +54,17 @@ namespace TWGSRussifier
             }
 
             harmonyInstance.PatchAll();
+            // Controls (input names, Rewired control mapper): applied per target outside PatchAll, so a failing target
+            // only leaves its own text English. Russian mode only (this branch). An unexpected failure must not stop the
+            // rest of Awake (scene tables, localization, resources): it is logged and the input names stay English.
+            try
+            {
+                Patches.InputNamePatches.Apply(harmonyInstance);
+            }
+            catch (Exception e)
+            {
+                API.Logger.Error("Input names: applying the patches failed; input names and the control mapper stay English.", e);
+            }
             Patches.BindingHooks.RegisterSceneTables();
 
             string modPath = AssetLoader.GetModPath(this);

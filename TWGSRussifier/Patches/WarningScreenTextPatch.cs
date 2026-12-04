@@ -26,10 +26,17 @@ namespace TWGSRussifier.Patches
             if (!ModState.RussianTextActive || __instance.textBox == null) return;
 
             InputManager input = Singleton<InputManager>.Instance;
-            // The same call as decomp-0147/WarningScreen.cs:21 and the Dev API's copy of it.
-            string? steamButton = input != null && input.SteamInputActive
-                ? input.GetInputButtonName("MouseSubmit", "Interface", false)
-                : null;
+            // The same call as decomp-0147/WarningScreen.cs:21 and the Dev API's copy of it. "Press {0} to continue": the
+            // button name sits in a sentence, so the accusative form is asked for (InputNames; Steam's own names have no
+            // key and stay as Steam shows them).
+            string? steamButton = null;
+            if (input != null && input.SteamInputActive)
+            {
+                using (InputNames.Accusative())
+                {
+                    steamButton = input.GetInputButtonName("MouseSubmit", "Interface", false);
+                }
+            }
 
             string? page = WarningText.FirstPage(steamButton, GameText.TryGet, out string? problem);
             if (problem != null) API.Logger.Warning("Warning screen: " + problem);
