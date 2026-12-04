@@ -49,6 +49,7 @@ namespace TWGSRussifier
             Instance = this;
             API.Logger.Init(Logger);
             ConfigManager.Initialize(this, Logger);
+            UpdateChecker.BindConfig(Config); // stage 6: [Updates] Check For Updates (test-harness switch, default on)
 
             API.Logger.Info($"{RussifierTemp.ModName} {RussifierTemp.ModVersion} starting. " +
                            $"Textures: {(ConfigManager.AreTexturesEnabled() ? "on" : "off")}, " +

@@ -16,8 +16,8 @@ namespace TWGSRussifier.Tables
     /// <c>PickEndlessMap/Random</c> (no such object in 0.14.7) and the key <c>TWGS_Menu_Version</c> on the name entry's
     /// version label (not in the translation, so the label always kept the game's and the Dev API's text).
     ///
-    /// <c>Menu/Reminder</c> and the mod's own button next to it are not here: they belong to the mod's menu button
-    /// (MainMenuPatch, UpdaterPatch).
+    /// <c>Menu/Reminder</c> is not here: the Dev API owns it (its "Modding API" label). The mod's own button is a
+    /// separate object, <c>Menu/TWGS_ModInfo</c> (UI/ModInfoMenu, added by Patches/MainMenuPatch).
     /// </summary>
     internal static class MainMenuTables
     {
