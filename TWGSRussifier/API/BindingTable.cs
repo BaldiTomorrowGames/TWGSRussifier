@@ -23,7 +23,7 @@ namespace TWGSRussifier.API
 
         /// <summary>
         /// When set, a keyed text whose localizer has not woken yet is also written at bind time, so the inactive object
-        /// already holds its translation (as the screen did in 1.5.5). The localizer still translates again when it wakes.
+        /// already holds its translation (as the screen did in 1.5.5). The localizer still translates again in its Start.
         /// Off by default: then a sleeping text keeps the prefab's text until its object is first shown, like the game's
         /// own texts.
         /// </summary>

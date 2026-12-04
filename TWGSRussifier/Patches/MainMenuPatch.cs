@@ -48,12 +48,9 @@ namespace TWGSRussifier.Patches
     {
         // The menu's own texts (the test-map buttons) are bound by Tables/MainMenuTables.cs when the scene loads.
         // What is left here belongs to the mod's button next to the Dev API label.
-        private static readonly Dictionary<string, string> LocalizationKeys = new Dictionary<string, string>()
-        {
-            { "Reminder", "TWGS_Menu_Reminder" },
-            { "ModInfo", "TWGS_Menu_ModInfo" }
-        };
-        
+        private const string ReminderKey = "TWGS_Menu_Reminder";
+        private const string ModInfoKey = "TWGS_Menu_ModInfo";
+
         private static readonly List<SocialMediaInfo> SocialMediaLinks = new List<SocialMediaInfo>()
         {
             new SocialMediaInfo("TelegramButton", "TWGS_Menu_Telegram", "https://t.me/translate_balda"),
@@ -125,12 +122,6 @@ namespace TWGSRussifier.Patches
             {
                 textComponent.raycastTarget = true;
 
-                TextLocalizer? localizer = textComponent.GetComponent<TextLocalizer>();
-                if (localizer == null)
-                {
-                    localizer = textComponent.gameObject.AddComponent<TextLocalizer>();
-                }
-                
                 GameObject arrowObject = new GameObject("DropdownArrow", typeof(RectTransform));
                 arrowObject.transform.SetParent(modInfo.transform, false);
                 
@@ -152,10 +143,9 @@ namespace TWGSRussifier.Patches
                 
                 dropdownArrow = arrowRect;
                 
-                localizer.key = "TWGS_Menu_ModInfo";
-                // "TWGSRussifier V{0}": the version comes from the csproj, not from the text data.
-                localizer.formatArgs = new object[] { RussifierTemp.ModVersion };
-                localizer.RefreshLocalization();
+                // "TWGSRussifier V{0}": the version comes from the csproj, not from the text data. Written once: nothing
+                // else writes this label.
+                MenuText.Set(textComponent, ModInfoKey, RussifierTemp.ModVersion);
 
                 StandardMenuButton button = textComponent.gameObject.ConvertToButton<StandardMenuButton>(true);
                 button.underlineOnHigh = true;
@@ -215,11 +205,8 @@ namespace TWGSRussifier.Patches
             textComponent.alignment = TextAlignmentOptions.Center;
             textComponent.raycastTarget = true;
             
-            TextLocalizer localizer = buttonObj.AddComponent<TextLocalizer>();
-            
             string? localizationKey = SocialMediaLinks.Find(x => x.ButtonName == buttonName)?.LocalizationKey;
-            localizer.key = string.IsNullOrEmpty(localizationKey) ? buttonName : localizationKey!;
-            localizer.RefreshLocalization();
+            MenuText.Set(textComponent, string.IsNullOrEmpty(localizationKey) ? buttonName : localizationKey!);
             
             StandardMenuButton button = buttonObj.ConvertToButton<StandardMenuButton>(true);
             button.underlineOnHigh = true;
@@ -301,7 +288,17 @@ namespace TWGSRussifier.Patches
         
         private static void ApplyLocalization(Transform rootTransform)
         {
-            rootTransform.ApplyLocalizations(LocalizationKeys);
+            // The direct child named "Reminder", looked up without Transform.Find / GetChild: UpdaterPatch hands the
+            // Dev API a stand-in for those calls when the Dev API is on the call stack.
+            foreach (Transform child in rootTransform.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.parent == rootTransform && child.name == "Reminder")
+                {
+                    TextMeshProUGUI? text = child.GetComponent<TextMeshProUGUI>();
+                    if (text != null) MenuText.Set(text, ReminderKey);
+                    return;
+                }
+            }
         }
     }
 } 

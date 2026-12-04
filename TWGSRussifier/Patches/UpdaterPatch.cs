@@ -154,16 +154,9 @@ namespace TWGSRussifier.Patches
             TextMeshProUGUI? textComponent = reminderObject.GetComponent<TextMeshProUGUI>();
             if (textComponent != null)
             {
-                TextLocalizer? localizer = textComponent.GetComponent<TextLocalizer>();
-                if (localizer == null)
-                {
-                    localizer = reminderObject.AddComponent<TextLocalizer>();
-                }
-
                 if (UpdateChecker.IsUpdateAvailable)
                 {
-                    localizer.key = UpdateLocalizationKey;
-                    localizer.RefreshLocalization();
+                    MenuText.Set(textComponent, UpdateLocalizationKey);
 
                     textComponent.raycastTarget = true;
 
@@ -186,8 +179,7 @@ namespace TWGSRussifier.Patches
                 }
                 else
                 {
-                    localizer.key = ReminderLocalizationKey;
-                    localizer.RefreshLocalization();
+                    MenuText.Set(textComponent, ReminderLocalizationKey);
 
                     textComponent.raycastTarget = false;
 

@@ -167,9 +167,10 @@ namespace TWGSRussifier.API
             if (localizer == null) localizer = text.gameObject.AddComponent<global::TextLocalizer>();
             localizer.key = key;
 
-            // A localizer that is already awake has localized (or skipped) already: translate with the new key now,
-            // through the game's own method. A sleeping one translates by itself when its object is first activated;
-            // tables that want the inactive object translated before that get the text written now as well.
+            // A localizer that is already awake may have localized with its old key already (its Start has run, or runs
+            // before the next frame): translate with the new key now, through the game's own method; its Start, if still
+            // due, writes the same text. A sleeping one translates by itself in its Start, after its object is first
+            // activated; tables that want the inactive object translated before that get the text written now as well.
             if (IsAwake(localizer)) localizer.GetLocalizedText(key);
             else if (table.TranslateAtBind) text.text = manager.GetLocalizedText(key, localizer.encrypted);
             return true;
