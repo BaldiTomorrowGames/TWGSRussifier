@@ -177,20 +177,85 @@ namespace TWGSRussifier.Patches
             }
         }
 
+        private static readonly FieldInfo? TeleporterObjectsField = AccessTools.Field(typeof(TeleporterRoomFunction), "teleporterObjects");
+        private static readonly FieldInfo? TeleporterLabelField = AccessTools.Field(typeof(TeleporterRoomFunction), "label");
+
+        /// <summary>True when the room's objects are in the game's own layout (the labels under teleporterObjects).</summary>
+        private static bool HasGameLabelLayout(TeleporterRoomFunction room)
+        {
+            Transform? root = TeleporterObjectsField?.GetValue(room) as Transform;
+            return root != null && root.Find(TeleporterTables.FirstLabelPath) != null;
+        }
+
         /// <summary>
         /// Lab teleporter room labels, in every level that has the room. The root is the function's own reference to
         /// its objects (moved under the room in this call), so it does not depend on where the game puts them.
+        /// A room whose objects hold no labels (Level Studio levels: an empty DummyTransform, the labels sit on its own
+        /// button panel and are assigned to the label array before Setup) is left to the Setup postfix below.
         /// </summary>
         [HarmonyPatch(typeof(TeleporterRoomFunction), "Initialize")]
         private static class TeleporterRoomFunctionInitialize
         {
-            private static readonly FieldInfo? TeleporterObjectsField = AccessTools.Field(typeof(TeleporterRoomFunction), "teleporterObjects");
+            [HarmonyPostfix]
+            private static void Postfix(TeleporterRoomFunction __instance)
+            {
+                Transform? root = TeleporterObjectsField?.GetValue(__instance) as Transform;
+                if (root != null && root.Find(TeleporterTables.FirstLabelPath) == null)
+                {
+                    API.Logger.Info($"Teleporter room {__instance.name}: no labels under {root.name} (not the game's layout); they are bound in Setup.");
+                    return;
+                }
+
+                // A missing field (game update) gives a null root, which BindingService reports as a warning; the Setup
+                // postfix then tries the label array.
+                BindingService.Apply(root, TeleporterTables.Labels);
+            }
+        }
+
+        /// <summary>
+        /// Lab teleporter labels of a room that is not in the game's layout (see above): binds TeleporterRoomFunction.label[i]
+        /// to TWGS_RoomLabel_i. In the game's own levels the labels were bound in Initialize and this does nothing.
+        /// TeleporterRoomFunction.Setup(List&lt;TeleporterRoomFunction&gt;, int) switches on label[id] (decomp-0147).
+        /// </summary>
+        [HarmonyPatch(typeof(TeleporterRoomFunction), nameof(TeleporterRoomFunction.Setup))]
+        private static class TeleporterRoomFunctionSetup
+        {
+            private static bool _warned;
 
             [HarmonyPostfix]
             private static void Postfix(TeleporterRoomFunction __instance)
             {
-                // A missing field (game update) gives a null root, which BindingService reports as a warning.
-                BindingService.Apply(TeleporterObjectsField?.GetValue(__instance) as Transform, TeleporterTables.Labels);
+                if (HasGameLabelLayout(__instance)) return;
+
+                if (!(TeleporterLabelField?.GetValue(__instance) is GameObject[] labels))
+                {
+                    WarnOnce($"Teleporter room {__instance.name}: the label array was not found; its labels keep the game's text.");
+                    return;
+                }
+
+                int count = Math.Min(labels.Length, TeleporterTables.SingleLabels.Length);
+                if (labels.Length != TeleporterTables.SingleLabels.Length)
+                {
+                    WarnOnce($"Teleporter room {__instance.name}: {labels.Length} labels, the mod knows {TeleporterTables.SingleLabels.Length}; the first {count} are bound.");
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (labels[i] == null)
+                    {
+                        WarnOnce($"Teleporter room {__instance.name}: label {i} is missing; it keeps the game's text.");
+                        continue;
+                    }
+
+                    BindingService.Apply(labels[i].transform, TeleporterTables.SingleLabels[i]);
+                }
+            }
+
+            private static void WarnOnce(string message)
+            {
+                if (_warned) return;
+                _warned = true;
+                API.Logger.Warning(message + " Further cases are not logged.");
             }
         }
     }
