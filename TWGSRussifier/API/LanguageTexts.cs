@@ -34,6 +34,12 @@ namespace TWGSRussifier.API
         public const string EnglishName = "English";
 
         /// <summary>
+        /// OWNER CHOICE (2026-12-04): the name of Russian when the game cannot draw Cyrillic (CyrillicPlus missing): the
+        /// game's fonts would draw <see cref="RussianName"/> blank.
+        /// </summary>
+        public const string RussianNameWithoutCyrillic = "Russian";
+
+        /// <summary>
         /// OWNER CHOICE: English texts (English mode; and the fallback for a key missing from the Russian file).
         /// </summary>
         public static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -50,7 +56,17 @@ namespace TWGSRussifier.API
         /// <summary>The name shown in the selector for a mode.</summary>
         public static string NameOf(GameLanguageMode mode)
         {
-            return mode == GameLanguageMode.English ? EnglishName : RussianName;
+            return NameOf(mode, cyrillicDrawable: true);
+        }
+
+        /// <summary>
+        /// The name shown in the selector for a mode; <paramref name="cyrillicDrawable"/> false (no CyrillicPlus, so the
+        /// fonts have no Cyrillic glyphs) names Russian in Latin letters.
+        /// </summary>
+        public static string NameOf(GameLanguageMode mode, bool cyrillicDrawable)
+        {
+            if (mode == GameLanguageMode.English) return EnglishName;
+            return cyrillicDrawable ? RussianName : RussianNameWithoutCyrillic;
         }
 
         /// <summary>

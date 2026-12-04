@@ -62,6 +62,12 @@ namespace TWGSRussifier.API
         /// <summary>True when CyrillicPlus is loaded at all (any version): the game's fonts get Cyrillic glyphs.</summary>
         public static bool DrawsCyrillic => State == CyrillicPlusState.TooOld || State == CyrillicPlusState.Ready || State == CyrillicPlusState.ApiMissing;
 
+        /// <summary>
+        /// <see cref="DrawsCyrillic"/> in any mode: English mode does not run <see cref="Initialize"/>, so there the
+        /// plugin list of BepInEx is asked directly (no log line). Used by the language page's selector.
+        /// </summary>
+        public static bool CanDrawCyrillic => State != CyrillicPlusState.Unknown ? DrawsCyrillic : Chainloader.PluginInfos.ContainsKey(Guid);
+
         /// <summary>True when the poster fonts can be baked from CyrillicPlus's TTF fonts.</summary>
         public static bool HasFontApi => State == CyrillicPlusState.Ready;
 

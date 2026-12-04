@@ -82,8 +82,9 @@ namespace TWGSRussifier.Options
             CreateButton(Switch, menuArrowRight, menuArrowRightHighlight, "LanguageRight",
                 SelectorPosition + Vector3.right * SelectorHalfWidth);
 
-            // The language names are not keys: each language is named in itself in both modes.
-            _valueText = CreateText("LanguageValue", LanguageTexts.NameOf(_selected), SelectorPosition,
+            // The language names are not keys: each language is named in itself in both modes (Russian in Latin
+            // letters when the fonts cannot draw Cyrillic).
+            _valueText = CreateText("LanguageValue", SelectorName(), SelectorPosition,
                 BaldiFonts.ComicSans24, TextAlignmentOptions.Center, ValueSize, Color.black, createLocalizer: false);
             _valueText.raycastTarget = true;
             StandardMenuButton valueButton = _valueText.gameObject.ConvertToButton<StandardMenuButton>();
@@ -115,9 +116,14 @@ namespace TWGSRussifier.Options
 
         private void Refresh()
         {
-            _valueText.text = LanguageTexts.NameOf(_selected);
+            _valueText.text = SelectorName();
             // Shown only while the next start would use another language than this session.
             _restartNote.SetActive(_selected != LanguageGate.Current);
+        }
+
+        private string SelectorName()
+        {
+            return LanguageTexts.NameOf(_selected, CyrillicPlusBridge.CanDrawCyrillic);
         }
     }
 }
