@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using TWGSRussifier.API;
 using TWGSRussifier.UI;
 using UnityEngine;
 
@@ -11,7 +12,10 @@ namespace TWGSRussifier.Patches
     /// (<see cref="ModInfoMenu"/>) once per main-menu scene, after the Dev API has written its label into
     /// <c>Menu/Reminder</c> (InjectAPIMainName, a postfix on the same method). <c>Menu/Reminder</c> is left to the Dev API.
     /// </summary>
+    // Kept in English mode and while the translation is off (no CyrillicPlus): the mod button, its links and the
+    // update check stay, so the player can see which mod is installed and switch the language back (decision 9).
     [HarmonyPatch(typeof(MainMenu), "Start")]
+    [KeepInEnglishMode]
     internal static class MainMenuPatch
     {
         private const string DevApiGuid = "mtm101.rulerp.bbplus.baldidevapi";

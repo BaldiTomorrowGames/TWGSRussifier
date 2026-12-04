@@ -58,8 +58,16 @@ namespace TWGSRussifier.API
 
         private static bool _ran;
 
-        /// <summary>Runs the checks, registers the warning pages and decides <see cref="ModState"/>.</summary>
-        public static void Run()
+        /// <summary>
+        /// OWNER CHOICE (language Q7/Q8): in English mode the mod replaces nothing, so neither the game-version page nor
+        /// the CyrillicPlus pages are shown (true). false: they are shown in English mode too (English texts).
+        /// </summary>
+        public static readonly bool SkipPagesInEnglishMode = true;
+
+        /// <summary>Runs the checks, registers the warning pages and decides <see cref="ModState"/>.
+        /// <paramref name="englishMode"/>: the player chose English (decision 9); the mod is then inactive whatever
+        /// the checks find.</summary>
+        public static void Run(bool englishMode)
         {
             if (_ran)
             {
@@ -68,6 +76,13 @@ namespace TWGSRussifier.API
             }
 
             _ran = true;
+            _englishMode = englishMode;
+
+            if (englishMode && SkipPagesInEnglishMode)
+            {
+                ModState.Decide(false, "English mode is selected on the Language page");
+                return;
+            }
 
             CyrillicPlusState cyrillic = CyrillicPlusBridge.Initialize();
             switch (cyrillic)
@@ -88,14 +103,19 @@ namespace TWGSRussifier.API
             }
 
             bool missing = cyrillic == CyrillicPlusState.Missing;
-            ModState.Decide(!missing, missing ? "CyrillicPlus is not installed" : string.Empty);
+            _cyrillicMissing = missing;
+            if (englishMode) ModState.Decide(false, "English mode is selected on the Language page");
+            else ModState.Decide(!missing, missing ? "CyrillicPlus is not installed or did not load" : string.Empty);
         }
 
         /// <summary>
         /// Q1 = false only: whether textures and sounds are still replaced while texts are not. Always false with the
-        /// default.
+        /// default, and never in English mode.
         /// </summary>
-        public static bool ResourcesWithoutText => !InactiveWithoutCyrillicPlus && !ModState.RussianTextActive;
+        public static bool ResourcesWithoutText => !InactiveWithoutCyrillicPlus && _cyrillicMissing && !_englishMode;
+
+        private static bool _cyrillicMissing;
+        private static bool _englishMode;
 
         private static void AddPage(string english)
         {

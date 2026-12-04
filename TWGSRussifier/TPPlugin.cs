@@ -35,17 +35,38 @@ namespace TWGSRussifier
                            $"sounds: {(ConfigManager.AreSoundsEnabled() ? "on" : "off")}, " +
                            $"verbose log: {(ConfigManager.IsLoggingEnabled() ? "on" : "off")}.");
 
+            // The session's language is decided here, once (decision 9); the page only changes the next start.
+            LanguageGate.Initialize(Config);
+
             harmonyInstance = new Harmony(RussifierTemp.ModGUID);
 
-            // CyrillicPlus and game version, with warning pages on the start-up screen. Must run before anything that
-            // shows Russian text, because it decides ModState.RussianTextActive.
-            DependencyCheck.Run();
-            if (!ModState.RussianTextActive)
+            // CyrillicPlus and game version, with warning pages on the start-up screen, and the one switch
+            // ModState.RussianTextActive (off in English mode and without CyrillicPlus). Must run before anything that
+            // shows Russian text.
+            DependencyCheck.Run(LanguageGate.IsEnglish);
+            bool active = ModState.RussianTextActive;
+
+            // Russian (active): every patch class, as PatchAll did. Otherwise only the classes marked [KeepInEnglishMode]:
+            // the mod's menu button and the update check keep working with their English texts (decision 3).
+            ModePatcher.PatchForMode(harmonyInstance, typeof(TPPlugin).Assembly, active ? GameLanguageMode.Russian : GameLanguageMode.English);
+
+            string modPath = AssetLoader.GetModPath(this);
+            // The language page exists in every mode, with the English texts it falls back to.
+            Options.LanguageOptionsPage.Register();
+            bool russianQueued = LanguageGate.RegisterLocalization(modPath, active);
+
+            if (!active)
             {
-                API.Logger.Warning($"The Russian translation is off for this session: {ModState.InactiveReason}. " +
-                                   "No texts or posters are replaced" + (DependencyCheck.ResourcesWithoutText ? "; textures and sounds are." : ", nor textures or sounds."));
-                // The mod's menu button and the update check keep working (decision 3); they show their English texts.
-                harmonyInstance.CreateClassProcessor(typeof(Patches.MainMenuPatch)).Patch();
+                if (LanguageGate.IsEnglish)
+                {
+                    API.Logger.ForceInfo("English mode: the mod replaces nothing. Switch back on the Language page of the options menu.");
+                }
+                else
+                {
+                    API.Logger.Warning($"The Russian translation is off for this session: {ModState.InactiveReason}. " +
+                                       "No texts or posters are replaced" + (DependencyCheck.ResourcesWithoutText ? "; textures and sounds are." : ", nor textures or sounds."));
+                }
+
                 if (DependencyCheck.ResourcesWithoutText)
                 {
                     LoadingEvents.RegisterOnAssetsLoaded(Info, OnAssetsLoadedResourcesOnly(), LoadingEventOrder.Post);
@@ -53,10 +74,9 @@ namespace TWGSRussifier
                 return;
             }
 
-            harmonyInstance.PatchAll();
-            // Controls (input names, Rewired control mapper): applied per target outside PatchAll, so a failing target
-            // only leaves its own text English. Russian mode only (this branch). An unexpected failure must not stop the
-            // rest of Awake (scene tables, localization, resources): it is logged and the input names stay English.
+            // Controls (input names, Rewired control mapper): applied per target outside the patch classes, so a failing
+            // target only leaves its own text English. An unexpected failure must not stop the rest of Awake (scene
+            // tables, localization, resources): it is logged and the input names stay English.
             try
             {
                 Patches.InputNamePatches.Apply(harmonyInstance);
@@ -67,21 +87,12 @@ namespace TWGSRussifier
             }
             Patches.BindingHooks.RegisterSceneTables();
 
-            string modPath = AssetLoader.GetModPath(this);
-            string langPath = Path.Combine(modPath, "Language", "Russian");
-            if (Directory.Exists(langPath))
+            if (russianQueued)
             {
-                API.Logger.Info($"Loading the localization folder {langPath}");
-                AssetLoader.LoadLocalizationFolder(langPath, Language.English);
-
                 // Plural forms (stage 7): after the folder is queued, so the callback's fallback texts overwrite the raw
                 // [[i:one|few|many]] markup; then the game methods that format those texts are redirected.
-                API.PluralLocalization.Register(langPath, Language.English);
+                API.PluralLocalization.Register(LanguageGate.RussianFolder(modPath));
                 Patches.PluralCallSites.Apply(harmonyInstance);
-            }
-            else
-            {
-                API.Logger.Error($"Localization folder not found: {langPath}. The game stays in English.");
             }
 
             LoadingEvents.RegisterOnAssetsLoaded(Info, OnAssetsLoaded(), LoadingEventOrder.Post);

@@ -23,10 +23,10 @@ namespace TWGSRussifier.API
         /// <summary>
         /// Reads every *.json in <paramref name="langPath"/> in the Dev API's order (Directory.GetFiles; a later file and
         /// a later item win for a duplicate key), builds the catalog, installs it and registers the dictionary callback
-        /// for <paramref name="language"/>. Call once, next to AssetLoader.LoadLocalizationFolder, and only when the
+        /// for every game language. Call once, next to AssetLoader.LoadLocalizationFolder, and only when the
         /// mod's texts are loaded at all (Russian mode).
         /// </summary>
-        public static PluralCatalog Register(string langPath, Language language)
+        public static PluralCatalog Register(string langPath)
         {
             var entries = new List<KeyValuePair<string, string>>();
             foreach (string file in Directory.GetFiles(langPath, "*.json"))
@@ -59,9 +59,9 @@ namespace TWGSRussifier.API
             PluralKeys.Install(catalog, KeyLoaded);
 
             // A copy per call: the Dev API writes the pairs into the game's dictionary and we keep ours unchanged.
-            AssetLoader.LocalizationFromFunction(lang => lang == language
-                ? new Dictionary<string, string>(catalog.DictionaryOverrides)
-                : new Dictionary<string, string>());
+            // For every game language: the Russian folder is queued for every language (LanguageGate), so the table
+            // holds the raw markup whatever the player file's subtitle language is.
+            AssetLoader.LocalizationFromFunction(lang => new Dictionary<string, string>(catalog.DictionaryOverrides));
 
             Logger.Info($"Plural forms: {catalog.Count} texts with word forms, {catalog.DictionaryOverrides.Count} dictionary entries.");
             return catalog;
