@@ -180,6 +180,7 @@ namespace TWGSRussifier.Patches
         // the hint fit off, with one error line.
         private static AccessTools.FieldRef<Jumprope, TMP_Text>? _instructionsTmp;
         private static AccessTools.FieldRef<Jumprope, Canvas>? _textCanvas;
+        private static AccessTools.FieldRef<Jumprope, UnityEngine.UI.CanvasScaler>? _textScaler;
         private static bool _jumpropeFieldsResolved;
 
         private static bool ResolveJumpropeFields()
@@ -190,12 +191,14 @@ namespace TWGSRussifier.Patches
             {
                 _instructionsTmp = AccessTools.FieldRefAccess<Jumprope, TMP_Text>("instructionsTmp");
                 _textCanvas = AccessTools.FieldRefAccess<Jumprope, Canvas>("textCanvas");
+                _textScaler = AccessTools.FieldRefAccess<Jumprope, UnityEngine.UI.CanvasScaler>("textScaler");
                 return true;
             }
             catch (Exception e)
             {
                 _instructionsTmp = null;
                 _textCanvas = null;
+                _textScaler = null;
                 API.Logger.Error("Input names: Jumprope.instructionsTmp or textCanvas was not found; the jump-rope hint keeps the game's layout.", e);
                 return false;
             }
@@ -224,13 +227,7 @@ namespace TWGSRussifier.Patches
             float lineWidth = tmp.GetPreferredValues(tmp.text).x;
             if (lineWidth <= boxWidth) return;
 
-            Canvas canvas = _textCanvas!(__instance);
-            float canvasWidth = 0f;
-            if (canvas != null && canvas.transform is RectTransform canvasRect)
-            {
-                Canvas.ForceUpdateCanvases();
-                canvasWidth = canvasRect.rect.width;
-            }
+            float canvasWidth = HintCanvasWidth(__instance);
 
             JumpropeHintLayout.Result fit = JumpropeHintLayout.Decide(JumpropeHintLayout.Current, lineWidth, boxWidth, canvasWidth);
             if (fit.Width > boxWidth) box.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, fit.Width);
@@ -243,6 +240,33 @@ namespace TWGSRussifier.Patches
 
             API.Logger.Info($"Jump-rope hint: line {lineWidth:0.#} px, box {boxWidth:0.#} -> {fit.Width:0.#} px, canvas {canvasWidth:0.#} px, " +
                             $"auto size {(fit.Shrink ? "on" : "off")}.");
+        }
+
+        /// <summary>
+        /// The hint canvas's width in canvas units: the pixel width of the camera it is drawn with divided by the scale
+        /// factor Jumprope.Start gave its CanvasScaler (resolutionY / 360, ConstantPixelSize), so it does not depend on
+        /// whether the scaler has already been applied to the canvas rect. Falls back to the canvas rect (after
+        /// Canvas.ForceUpdateCanvases) when there is no camera or no positive factor. Both give 640 (16:9, 2560x1440,
+        /// factor 4) and 480 (4:3, 1920x1440, factor 4) in the step-9a runs; 0 when nothing can be measured.
+        /// </summary>
+        private static float HintCanvasWidth(Jumprope rope)
+        {
+            Canvas canvas = _textCanvas!(rope);
+            if (canvas == null) return 0f;
+            UnityEngine.UI.CanvasScaler? scaler = _textScaler != null ? _textScaler(rope) : null;
+            Camera camera = canvas.worldCamera;
+            if (scaler != null && scaler.scaleFactor > 0f && camera != null && camera.pixelWidth > 0)
+            {
+                return camera.pixelWidth / scaler.scaleFactor;
+            }
+
+            if (canvas.transform is RectTransform canvasRect)
+            {
+                Canvas.ForceUpdateCanvases();
+                return canvasRect.rect.width;
+            }
+
+            return 0f;
         }
 
         // ----- Rewired control mapper: LanguageData -----
