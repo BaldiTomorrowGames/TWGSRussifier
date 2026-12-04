@@ -783,18 +783,24 @@ namespace TWGSRussifier.Tools
     /// DEBUG-only keys count as well).
     ///
     /// Rules, in order:
-    ///  1. "table": the string after <c>Key =</c> (a BindingEntry's key in Tables\*.cs and anywhere else);
+    ///  1. "table": the string after <c>Key =</c> inside an object initialiser (after "{" or ","), the key of a
+    ///     BindingEntry in Tables\*.cs and anywhere else (a field or constant named Key is not one);
     ///  2. "twgs": every other complete string literal that starts with TWGS_;
     ///  3. "prefix": a TWGS_ literal that ends with '_' or ':' (a key family completed at run time), and the constant
     ///     head of an interpolated string that starts with TWGS_ ($"TWGS_Floor_EndlessName_{...}");
     ///  4. "game": any other literal shaped like a game key (Family_Name, letters, digits and '_' only); the checker
     ///     keeps only those whose family (the text before the first '_') is used by some key of the data or of the
     ///     game's English file, so object names such as "StartTest_1" are not mistaken for keys.
+    /// Not keys: literals written in capitals only (TWGS_SOME_SWITCH: environment variables and constants), and every
+    /// literal on a line that carries the comment <c>data-check: not a key</c> (object names such as "TWGS_ModInfo").
     /// </summary>
     public static class CodeKeyScanner
     {
         private static readonly Regex TwgsKey = new Regex("^TWGS_[A-Za-z0-9_:@.]*$", RegexOptions.CultureInvariant);
         private static readonly Regex GameKeyShape = new Regex("^[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+$", RegexOptions.CultureInvariant);
+
+        /// <summary>A comment that marks every string literal of its line as "not a localization key".</summary>
+        public const string NotAKeyMarker = "data-check: not a key";
 
         public static List<CodeKey> Scan(string sourceDir, CheckResult result)
         {
@@ -823,10 +829,16 @@ namespace TWGSRussifier.Tools
         {
             List<CodeKey> keys = new List<CodeKey>();
             List<Token> tokens = Lex(text);
+            HashSet<int> skipLines = new HashSet<int>();
+            string[] lines = text.Split(new char[] { '\n' });
+            for (int l = 0; l < lines.Length; l++) if (lines[l].IndexOf(NotAKeyMarker, StringComparison.Ordinal) >= 0) skipLines.Add(l + 1);
+
             for (int i = 0; i < tokens.Count; i++)
             {
                 Token t = tokens[i];
                 if (t.Kind != 's' && t.Kind != 'i') continue;
+                if (skipLines.Contains(t.Line)) continue;
+                if (Regex.IsMatch(t.Text, "^[A-Z0-9_]+$", RegexOptions.CultureInvariant)) continue;
                 string where = rel + ":" + t.Line;
 
                 if (t.Kind == 'i')
@@ -835,7 +847,8 @@ namespace TWGSRussifier.Tools
                     continue;
                 }
 
-                bool isTableKey = i >= 2 && tokens[i - 1].Kind == 'p' && tokens[i - 1].Text == "=" && tokens[i - 2].Kind == 'w' && tokens[i - 2].Text == "Key";
+                bool isTableKey = i >= 3 && tokens[i - 1].Kind == 'p' && tokens[i - 1].Text == "=" && tokens[i - 2].Kind == 'w' && tokens[i - 2].Text == "Key"
+                    && tokens[i - 3].Kind == 'p' && (tokens[i - 3].Text == "{" || tokens[i - 3].Text == ",");
                 if (isTableKey)
                 {
                     keys.Add(Make(t.Text, where, "table"));

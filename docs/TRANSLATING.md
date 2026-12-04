@@ -200,7 +200,9 @@ How the code keys are found: the script reads every `*.cs` file of the mod with 
 skipped) and takes (1) the string after `Key =` (the tables), (2) every other string literal that starts with `TWGS_`,
 (3) `TWGS_` literals ending in `_` or `:` and the start of `$"TWGS_..._{...}"` strings as key prefixes, and (4) other
 literals shaped like a game key (`Vfx_BAL_AllNotebooks_2`) whose first part is a key family of the data or the game.
-`-ShowCodeKeys` lists them all with file and line.
+`-ShowCodeKeys` lists them all with file and line. Literals in capitals only (`TWGS_SOME_SWITCH`) are not keys, and a
+developer marks any other non-key literal (an object name such as `"TWGS_ModInfo"`) with the comment
+`// data-check: not a key` on the same line.
 
 The full release build (developers) adds the DLL build and checks and the zip:
 
