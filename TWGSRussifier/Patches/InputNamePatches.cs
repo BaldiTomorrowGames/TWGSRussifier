@@ -5,9 +5,11 @@ using HarmonyLib;
 using TMPro;
 using TWGSRussifier.API;
 using UnityEngine;
+using UnityEngine.UI;
 using GameInputManager = global::InputManager;
 using RwControlMapper = Rewired.UI.ControlMapper.ControlMapper;
 using RwLanguageData = Rewired.UI.ControlMapper.LanguageData;
+using RwThemeSettings = Rewired.UI.ControlMapper.ThemeSettings;
 
 namespace TWGSRussifier.Patches
 {
@@ -32,7 +34,9 @@ namespace TWGSRussifier.Patches
     ///   GetElementIdentifierName x3 and ModifierKeyFlagsToString (:458-505, :559), GetActionName x2 (:507-542),
     ///   GetMapCategoryName / GetActionCategoryName (:544-552). All public overrides, instance.
     /// - Rewired.UI.ControlMapper.ControlMapper.PollKeyboardForAssignment(out .., out .., out .., out string label), private
-    ///   (ControlMapper.cs:5880), and Initialize(), private (:3565).
+    ///   (ControlMapper.cs:5880), and Initialize(), private (:3565; prefix and postfix: the layout of MapperLayout).
+    /// - Rewired.UI.ControlMapper.ThemeSettings.Apply(string, TMP_Text), private (ThemeSettings.cs:836): line spacing of
+    ///   the grid texts after the theme has set it (MapperLayout).
     /// Not patched: the glyph text path (Rewired.Glyphs) - stage-0 probe P11 found no glyph component on the grid field
     /// and calibration axis-button prefabs, so it is never used in 0.14.7.
     /// </summary>
@@ -111,7 +115,10 @@ namespace TWGSRussifier.Patches
             Patch(harmony, "ControlMapper.PollKeyboardForAssignment", AccessTools.DeclaredMethod(typeof(RwControlMapper), "PollKeyboardForAssignment"),
                 postfix: nameof(PollingLabelPostfix));
             Patch(harmony, "ControlMapper.Initialize", AccessTools.DeclaredMethod(typeof(RwControlMapper), "Initialize", Type.EmptyTypes),
-                postfix: nameof(MapperInitializePostfix));
+                prefix: nameof(MapperInitializePrefix), postfix: nameof(MapperInitializePostfix));
+            Patch(harmony, "ThemeSettings.Apply(string, TMP_Text)",
+                AccessTools.DeclaredMethod(typeof(RwThemeSettings), "Apply", new[] { typeof(string), typeof(TMP_Text) }),
+                postfix: nameof(ThemeTextPostfix));
 
             if (_failed > 0)
                 API.Logger.Error($"Input names: {_failed} of {_applied + _failed} patches could not be applied (see the errors above); those texts stay English.");
@@ -379,6 +386,189 @@ namespace TWGSRussifier.Patches
             object language = __instance.language;
             if (language != null && language.GetType() != typeof(RwLanguageData))
                 API.Logger.Error($"Input names: the control mapper uses {language.GetType().FullName}, not LanguageData; its labels stay English.");
+            ApplyGridTextLayout(__instance);
+        }
+
+        // ----- Rewired control mapper: layout for the longer Russian names (MapperLayout) -----
+
+        // Resolved lazily (see ResolveJumpropeFields): a renamed field only leaves the game's layout, with one error line.
+        private static AccessTools.FieldRef<RwControlMapper, int>? _rowHeight;
+        private static AccessTools.FieldRef<RwControlMapper, bool>? _mapperInitialized;
+        private static bool _layoutFieldsResolved;
+        private static bool _rowHeightWarned;
+        private static readonly HashSet<int> LaidOutMappers = new HashSet<int>();
+
+        private static bool ResolveLayoutFields()
+        {
+            if (_layoutFieldsResolved) return _rowHeight != null && _mapperInitialized != null;
+            _layoutFieldsResolved = true;
+            try
+            {
+                _rowHeight = AccessTools.FieldRefAccess<RwControlMapper, int>("_inputRowHeight");
+                _mapperInitialized = AccessTools.FieldRefAccess<RwControlMapper, bool>("initialized");
+                return true;
+            }
+            catch (Exception e)
+            {
+                _rowHeight = null;
+                _mapperInitialized = null;
+                API.Logger.Error("Input names: ControlMapper._inputRowHeight or initialized was not found; the control mapper keeps the game's layout.", e);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Before the mapper builds its grid (ControlMapper.Initialize: Draw, CreateInputGrid, ControlMapper.cs:3655-3656),
+        /// sets the row height for the longer Russian names. Runs on every Initialize call; does nothing once the mapper is
+        /// initialized (Initialize then returns at once) or when the row height is not the game's known value.
+        /// </summary>
+        private static void MapperInitializePrefix(RwControlMapper __instance)
+        {
+            if (!ResolveLayoutFields() || _mapperInitialized!(__instance)) return;
+            ref int row = ref _rowHeight!(__instance);
+            int wanted = MapperLayout.RowHeightFor(row);
+            if (wanted != row)
+            {
+                row = wanted;
+                return;
+            }
+
+            if (row != MapperLayout.RowHeight && !_rowHeightWarned)
+            {
+                _rowHeightWarned = true;
+                API.Logger.Warning($"Input names: the control mapper's row height is {row}, not the game's {MapperLayout.GameRowHeight}; " +
+                                   "its layout is left as it is (long names may wrap in a smaller font).");
+            }
+        }
+
+        // Grids laid out for Russian texts (References.inputGridInnerGroup of each initialized mapper). The theme postfix
+        // only changes texts under one of them. Destroyed grids (scene unloaded) compare equal to null and are dropped.
+        private static readonly List<Transform> LaidOutGrids = new List<Transform>();
+
+        /// <summary>
+        /// Once per mapper, after it has built its grid (ControlMapper.cs:3655-3656, 4796-5133): grid cell texts centred on
+        /// their ink with a bottom margin, the line spacing of every grid text (the theme sets it again later, see
+        /// <see cref="ThemeTextPostfix"/>), and the controller buttons' cell width and text margins. Not per frame: the grid
+        /// is built once, Redraw only sets the texts.
+        /// </summary>
+        private static void ApplyGridTextLayout(RwControlMapper mapper)
+        {
+            if (!ResolveLayoutFields() || !_mapperInitialized!(mapper) || _rowHeight!(mapper) != MapperLayout.RowHeight) return;
+            if (!LaidOutMappers.Add(mapper.GetInstanceID())) return;
+
+            Transform? grid;
+            Button? assign;
+            try
+            {
+                object? references = Traverse.Create(mapper).Field("references").GetValue();
+                grid = references == null ? null : Traverse.Create(references).Property("inputGridInnerGroup").GetValue<Transform>();
+                assign = references == null ? null : Traverse.Create(references).Property("assignControllerButton").GetValue<Button>();
+            }
+            catch (Exception e)
+            {
+                API.Logger.Error("Input names: the control mapper's input grid was not found; its texts keep the game's layout.", e);
+                return;
+            }
+
+            if (grid == null)
+            {
+                API.Logger.Error("Input names: the control mapper's input grid was not found; its texts keep the game's layout.");
+                return;
+            }
+
+            LaidOutGrids.RemoveAll(g => g == null);
+            LaidOutGrids.Add(grid);
+            int cells = 0, labels = 0;
+            foreach (TMP_Text text in grid.GetComponentsInChildren<TMP_Text>(true))
+            {
+                text.lineSpacing = MapperLayout.LineSpacing;
+                if (OnSelectable(text.transform, grid))
+                {
+                    // A grid cell (InputGridFieldButton): centred on its ink, a little above the middle of its rect.
+                    text.alignment = TextAlignmentOptions.Midline;
+                    Vector4 margin = text.margin;
+                    margin.w = MapperLayout.CellBottomMargin;
+                    text.margin = margin;
+                    cells++;
+                }
+                else
+                {
+                    // An action or category label (CreateInputActionLabels, ControlMapper.cs:4881-5000): its text is set
+                    // once, when the grid is built.
+                    string? kept = MapperLayout.KeepHyphenatedWordsWhole(text.text);
+                    if (kept != text.text) text.text = kept;
+                    labels++;
+                }
+            }
+
+            string buttons = LayOutControllerButtons(assign);
+            API.Logger.Info($"Control mapper: rows {MapperLayout.GameRowHeight} -> {MapperLayout.RowHeight} units, line spacing " +
+                            $"{MapperLayout.LineSpacing:0.#}, {cells} cells centred, {labels} labels; {buttons}.");
+        }
+
+        /// <summary>
+        /// Whether a grid text sits on a Selectable (a grid cell button) between it and the grid. Walks the parents itself:
+        /// the grid is hidden when it is built (InputGrid.HideAll), and GetComponentInParent skips inactive objects.
+        /// </summary>
+        private static bool OnSelectable(Transform text, Transform grid)
+        {
+            for (Transform p = text.parent; p != null && p != grid; p = p.parent)
+            {
+                if (p.GetComponent<Selectable>() != null) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>The controller buttons' grid (Remove, Calibrate, Assign Controller): wider cells, text side margins.</summary>
+        private static string LayOutControllerButtons(Button? assign)
+        {
+            GridLayoutGroup? layout = assign != null && assign.transform.parent != null ? assign.transform.parent.GetComponent<GridLayoutGroup>() : null;
+            if (layout == null)
+            {
+                API.Logger.Error("Input names: the control mapper's controller button grid was not found; \"Assign Controller\" keeps the game's width.");
+                return "controller buttons unchanged";
+            }
+
+            Vector2 cell = layout.cellSize;
+            float width = MapperLayout.ButtonCellWidthFor(cell.x);
+            if (width == cell.x)
+            {
+                API.Logger.Warning($"Input names: the control mapper's controller buttons are {cell.x:0.#} units wide, not the game's " +
+                                   $"{MapperLayout.GameButtonCellWidth:0}; they keep their layout.");
+                return "controller buttons unchanged";
+            }
+
+            layout.cellSize = new Vector2(width, cell.y);
+            foreach (TMP_Text text in layout.GetComponentsInChildren<TMP_Text>(true))
+            {
+                Vector4 margin = text.margin;
+                margin.x = MapperLayout.ButtonTextMargin;
+                margin.z = MapperLayout.ButtonTextMargin;
+                text.margin = margin;
+            }
+
+            return $"controller buttons {cell.x:0} -> {width:0} units";
+        }
+
+        /// <summary>
+        /// ThemeSettings.Apply(string, TMP_Text), private (ThemeSettings.cs:836): the mapper's theme sets every themed
+        /// text's line spacing (to 1) when the element starts (ThemedElement.Start), after the grid was built. For a text
+        /// of a grid laid out for Russian texts the line spacing is set to <see cref="MapperLayout.LineSpacing"/> again.
+        /// Runs once per themed text when it starts (and when the theme is applied again), not per frame.
+        /// </summary>
+        private static void ThemeTextPostfix(TMP_Text item)
+        {
+            if (item == null || LaidOutGrids.Count == 0) return;
+            Transform t = item.transform;
+            foreach (Transform grid in LaidOutGrids)
+            {
+                if (grid != null && t.IsChildOf(grid))
+                {
+                    item.lineSpacing = MapperLayout.LineSpacing;
+                    return;
+                }
+            }
         }
     }
 
