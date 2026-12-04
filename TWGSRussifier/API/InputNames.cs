@@ -108,12 +108,71 @@ namespace TWGSRussifier.API
         }
 
         /// <summary>
-        /// A GetInputButtonName result ("D, A, W, S, Up Arrow") in the case of the current scope.
+        /// OWNER CHOICE (2026-12-04, Move tutorial poster): in a poster's list of several names a name of several words is
+        /// kept on one line ("D, A, W, S," / "Стрелка Вверх," / "Стрелка Вниз"). true: such names get TMP's
+        /// <see cref="NoBreakOpen"/> tag inside a <see cref="PosterList"/> scope (a no-break space does not work: the
+        /// poster fonts draw it with no width). A single name ("Мышь По Горизонтали") is never wrapped.
+        /// false: the poster lets TMP break lines anywhere, as before step 11.
+        /// </summary>
+        internal const bool KeepPosterListNamesWhole = true;
+
+        /// <summary>TextMeshPro rich-text tags that keep their content on one line.</summary>
+        internal const string NoBreakOpen = "<nobr>";
+        internal const string NoBreakClose = "</nobr>";
+
+        [ThreadStatic] private static int _posterListDepth;
+
+        /// <summary>True while a poster scope is open on this thread (TextTextureGenerator.LoadPosterData).</summary>
+        internal static bool IsPosterList => _posterListDepth > 0;
+
+        internal static void BeginPosterList()
+        {
+            _posterListDepth++;
+        }
+
+        internal static void EndPosterList()
+        {
+            if (_posterListDepth > 0) _posterListDepth--;
+        }
+
+        /// <summary>
+        /// A GetInputButtonName result ("D, A, W, S, Up Arrow") in the case of the current scope; inside a poster scope
+        /// the multi-word names of a list of several names are kept whole (<see cref="KeepPosterListNamesWhole"/>).
         /// Null and empty strings come back unchanged.
         /// </summary>
         internal static string? TranslateList(string? list)
         {
-            return TranslateList(list, IsAccusative);
+            return TranslateList(list, IsAccusative, KeepPosterListNamesWhole && IsPosterList);
+        }
+
+        /// <summary>
+        /// Like <see cref="TranslateList(string?, bool)"/>; with <paramref name="keepNamesWhole"/> and more than one name in
+        /// the list, every name that contains a space is wrapped in <see cref="NoBreakOpen"/> / <see cref="NoBreakClose"/>
+        /// (the separators stay outside, so a line may still break after a comma). A list of one name is unchanged.
+        /// The cache holds plain names only; the tags are added here, so the mapper and the jump-rope hint never get them.
+        /// </summary>
+        internal static string? TranslateList(string? list, bool accusative, bool keepNamesWhole)
+        {
+            string? translated = TranslateList(list, accusative);
+            if (!keepNamesWhole || string.IsNullOrEmpty(translated)) return translated;
+            if (translated!.IndexOf(ListSeparator, StringComparison.Ordinal) < 0) return translated;
+
+            string[] items = translated.Split(ListSeparatorArray, StringSplitOptions.None);
+            int named = 0;
+            foreach (string item in items)
+            {
+                if (item.Trim().Length > 0) named++;
+            }
+            if (named < 2) return translated;
+
+            for (int i = 0; i < items.Length; i++)
+            {
+                string item = items[i];
+                // A name with a '<' is left alone, so no tag is ever nested or broken by a key named after a bracket.
+                if (item.Trim().IndexOf(' ') > 0 && item.IndexOf('<') < 0)
+                    items[i] = NoBreakOpen + item + NoBreakClose;
+            }
+            return string.Join(ListSeparator, items);
         }
 
         /// <summary>A comma list of names; each item may be a modifier combination. Unknown items stay as they are.</summary>

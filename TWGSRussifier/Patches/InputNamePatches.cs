@@ -26,6 +26,8 @@ namespace TWGSRussifier.Patches
     ///   (InputManager.cs:319); the 3-argument overload (:314) only calls it. Callers: Jumprope.Start (:87, a sentence),
     ///   TextTextureGenerator.LoadPosterData (:94-104, posters, after a colon), WarningScreen.Start (Steam Input only).
     /// - Jumprope.Start(), private (Jumprope.cs:70): accusative scope + hint layout.
+    /// - TextTextureGenerator.LoadPosterData(PosterObject), public (TextTextureGenerator.cs:76): poster-list scope, so a
+    ///   multi-word name in a list of several names is not broken across lines (InputNames.KeepPosterListNamesWhole).
     /// - Rewired.UI.ControlMapper.LanguageData: string getters (LanguageData.cs:258-352), message templates (:385-442),
     ///   GetElementIdentifierName x3 and ModifierKeyFlagsToString (:458-505, :559), GetActionName x2 (:507-542),
     ///   GetMapCategoryName / GetActionCategoryName (:544-552). All public overrides, instance.
@@ -76,6 +78,10 @@ namespace TWGSRussifier.Patches
 
             Patch(harmony, "Jumprope.Start", AccessTools.DeclaredMethod(typeof(Jumprope), "Start", Type.EmptyTypes),
                 prefix: nameof(JumpropeStartPrefix), postfix: nameof(JumpropeStartPostfix), finalizer: nameof(JumpropeStartFinalizer));
+
+            Patch(harmony, "TextTextureGenerator.LoadPosterData",
+                AccessTools.DeclaredMethod(typeof(TextTextureGenerator), "LoadPosterData", new[] { typeof(PosterObject) }),
+                prefix: nameof(PosterDataPrefix), finalizer: nameof(PosterDataFinalizer));
 
             Type languageType = typeof(RwLanguageData);
             foreach (MethodInfo getter in AccessTools.GetDeclaredMethods(languageType))
@@ -171,6 +177,19 @@ namespace TWGSRussifier.Patches
             }
             __result = GameText.TryGet(UnboundKey, out string text) ? text : string.Empty;
             return null;
+        }
+
+        // ----- TextTextureGenerator.LoadPosterData: poster lists keep multi-word names on one line -----
+
+        private static void PosterDataPrefix()
+        {
+            InputNames.BeginPosterList();
+        }
+
+        // Runs on success and on an exception (rethrown unchanged), so the scope never leaks into a later call.
+        private static void PosterDataFinalizer()
+        {
+            InputNames.EndPosterList();
         }
 
         // ----- Jumprope.Start: the only GetInputButtonName call inside a "press {0}" sentence -----
