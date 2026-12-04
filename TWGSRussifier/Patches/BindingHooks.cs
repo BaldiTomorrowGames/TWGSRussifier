@@ -3,6 +3,7 @@ using HarmonyLib;
 using TWGSRussifier.API;
 using TWGSRussifier.Tables;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TWGSRussifier.Patches
 {
@@ -12,6 +13,40 @@ namespace TWGSRussifier.Patches
     /// </summary>
     internal static class BindingHooks
     {
+        private static bool _sceneTablesRegistered;
+
+        /// <summary>
+        /// Scene tables: applied after every load of their scene. Unity raises <c>sceneLoaded</c> after the scene's
+        /// active objects have woken and before their <c>Start</c>; in the main menu every bound screen is still
+        /// inactive then (MenuInitializer.Start switches the first one on), so nothing is shown before the binding.
+        /// Called once from the plugin's Awake.
+        /// </summary>
+        public static void RegisterSceneTables()
+        {
+            if (_sceneTablesRegistered)
+            {
+                API.Logger.Error("The scene binding tables were registered twice; the second registration is ignored.");
+                return;
+            }
+
+            _sceneTablesRegistered = true;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != MainMenuTables.SceneName) return;
+
+            try
+            {
+                BindingService.ApplyToScene(scene, MainMenuTables.Roots);
+            }
+            catch (System.Exception e)
+            {
+                API.Logger.Error($"The binding tables of scene {scene.name} could not be applied.", e);
+            }
+        }
+
         /// <summary>
         /// Options menu: once per OptionsMenu instance (main menu and pause menu), when the game wakes it.
         /// At this moment the page objects that are still inactive have not woken, so the game's TextLocalizers that the

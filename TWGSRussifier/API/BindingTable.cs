@@ -31,6 +31,22 @@ namespace TWGSRussifier.API
     }
 
     /// <summary>
+    /// A table whose root is a root object of a scene, found by name when the scene is loaded
+    /// (<see cref="BindingService.ApplyToScene"/>).
+    /// </summary>
+    internal sealed class SceneRootBinding
+    {
+        public SceneRootBinding(string rootName, BindingTable table)
+        {
+            RootName = rootName;
+            Table = table;
+        }
+
+        public string RootName { get; }
+        public BindingTable Table { get; }
+    }
+
+    /// <summary>
     /// One object under a table's root: an optional localization key for its text and optional layout values.
     /// Only the values that are set are applied. Rect values are applied in the order anchoredPosition, sizeDelta,
     /// offsetMin, offsetMax (offsetMin/offsetMax are computed from the first two, so the order matters).

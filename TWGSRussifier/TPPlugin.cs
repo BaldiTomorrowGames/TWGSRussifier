@@ -57,6 +57,7 @@ namespace TWGSRussifier
 
             harmonyInstance = new Harmony(RussifierTemp.ModGUID);
             harmonyInstance.PatchAll();
+            Patches.BindingHooks.RegisterSceneTables();
 
             VersionCheck.CheckGameVersion(expectedGameVersion);
 

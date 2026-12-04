@@ -46,10 +46,10 @@ namespace TWGSRussifier.Patches
     [HarmonyPatch] 
     internal class MainMenuPatch
     {
+        // The menu's own texts (the test-map buttons) are bound by Tables/MainMenuTables.cs when the scene loads.
+        // What is left here belongs to the mod's button next to the Dev API label.
         private static readonly Dictionary<string, string> LocalizationKeys = new Dictionary<string, string>()
         {
-            { "StartTest", "TWGS_Menu_TestMapText" },     
-            { "StartTest_1", "TWGS_Menu_TestMapText_1" },
             { "Reminder", "TWGS_Menu_Reminder" },
             { "ModInfo", "TWGS_Menu_ModInfo" }
         };
@@ -77,12 +77,6 @@ namespace TWGSRussifier.Patches
             }
         }
 
-        private static readonly List<KeyValuePair<string, Vector2>> SizeDeltaTargets = new List<KeyValuePair<string, Vector2>>
-        {
-            new KeyValuePair<string, Vector2>("StartTest", new Vector2(210f, 32f)),
-            new KeyValuePair<string, Vector2>("StartTest_1", new Vector2(228f, 32f))
-        };
-
         [HarmonyPatch(typeof(GameObject), "SetActive")]
         private static class SetActivePatch
         {
@@ -91,7 +85,6 @@ namespace TWGSRussifier.Patches
             {
                 if (__instance.name == "Menu" && value)
                 {
-                    ApplySizeChanges(__instance.transform);
                     ApplyLocalization(__instance.transform);
                     CreateModInfoButton(__instance.transform);
                     CloseSocialLinksOf(__instance.transform);
@@ -280,11 +273,6 @@ namespace TWGSRussifier.Patches
             }
         }
         
-        private static void ApplySizeChanges(Transform rootTransform)
-        {
-            rootTransform.SetSizeDeltas(SizeDeltaTargets);
-        }
-
         private class TriangleImage : UnityEngine.UI.Graphic
         {
             protected override void OnPopulateMesh(VertexHelper vh)

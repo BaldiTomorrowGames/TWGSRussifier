@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TWGSRussifier.API
 {
@@ -58,6 +59,35 @@ namespace TWGSRussifier.API
             }
 
             Logger.Info($"Binding table '{table.Name}' applied to {root.name} (scene {scene}): {applied} of {table.Entries.Length} entries.");
+        }
+
+        /// <summary>
+        /// Applies each table to the scene root object of its name. A missing root is an always-on warning (once per
+        /// scene and root); the other tables are still applied.
+        /// </summary>
+        public static void ApplyToScene(Scene scene, SceneRootBinding[] roots)
+        {
+            GameObject[] sceneRoots = scene.GetRootGameObjects();
+            foreach (SceneRootBinding binding in roots)
+            {
+                GameObject? root = null;
+                foreach (GameObject candidate in sceneRoots)
+                {
+                    if (candidate.name == binding.RootName)
+                    {
+                        root = candidate;
+                        break;
+                    }
+                }
+
+                if (root == null)
+                {
+                    WarnOnce(binding.Table, scene.name, "root:" + binding.RootName, $"Binding table '{binding.Table.Name}': scene {scene.name} has no root object {binding.RootName}; nothing applied.");
+                    continue;
+                }
+
+                Apply(root.transform, binding.Table);
+            }
         }
 
         private static bool ApplyEntry(BindingTable table, string scene, Transform target, BindingEntry entry)
