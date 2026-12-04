@@ -13,36 +13,16 @@ using TMPro;
 
 namespace TWGSRussifier
 {
-    [Serializable]
-    public class PosterTextData
-    {
-        public string textKey = string.Empty;
-        public IntVector2 position;
-        public IntVector2 size;
-        public int fontSize;
-        public Color color;
-        // Optional: a game font name (for example COMIC_18_Pro) or "CyrillicPlus:ComicSansBold:15", a font baked at
-        // that size (see PosterFonts). Empty: the poster's font is not changed.
-        public string fontName = string.Empty;
-        // Optional: a game font and size to use when fontName cannot be resolved.
-        public string fallbackFontName = string.Empty;
-        public int fallbackFontSize;
-    }
-
-    [Serializable]
-    public class PosterTextTable
-    {
-        public List<PosterTextData> items = new List<PosterTextData>();
-    }
-
     [BepInPlugin(RussifierTemp.ModGUID, RussifierTemp.ModName, RussifierTemp.ModVersion)]
     [BepInDependency("mtm101.rulerp.bbplus.baldidevapi", BepInDependency.DependencyFlags.HardDependency)]
+    // CyrillicPlus is a soft dependency (owner's decision 2). Declaring it makes BepInEx load it first when it is
+    // installed, so DependencyCheck finds it in Chainloader.PluginInfos; without it the mod loads too.
+    [BepInDependency(CyrillicPlusBridge.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("BALDI.exe")]
     public class TPPlugin : BaseUnityPlugin
     {
         public static TPPlugin Instance { get; private set; } = null!;
         private Harmony? harmonyInstance = null!;
-        private const string expectedGameVersion = "0.14.7";
 
         void Awake()
         {
@@ -56,10 +36,25 @@ namespace TWGSRussifier
                            $"verbose log: {(ConfigManager.IsLoggingEnabled() ? "on" : "off")}.");
 
             harmonyInstance = new Harmony(RussifierTemp.ModGUID);
+
+            // CyrillicPlus and game version, with warning pages on the start-up screen. Must run before anything that
+            // shows Russian text, because it decides ModState.RussianTextActive.
+            DependencyCheck.Run();
+            if (!ModState.RussianTextActive)
+            {
+                API.Logger.Warning($"The Russian translation is off for this session: {ModState.InactiveReason}. " +
+                                   "No texts or posters are replaced" + (DependencyCheck.ResourcesWithoutText ? "; textures and sounds are." : ", nor textures or sounds."));
+                // The mod's menu button and the update check keep working (decision 3); they show their English texts.
+                harmonyInstance.CreateClassProcessor(typeof(Patches.MainMenuPatch)).Patch();
+                if (DependencyCheck.ResourcesWithoutText)
+                {
+                    LoadingEvents.RegisterOnAssetsLoaded(Info, OnAssetsLoadedResourcesOnly(), LoadingEventOrder.Post);
+                }
+                return;
+            }
+
             harmonyInstance.PatchAll();
             Patches.BindingHooks.RegisterSceneTables();
-
-            VersionCheck.CheckGameVersion(expectedGameVersion);
 
             string modPath = AssetLoader.GetModPath(this);
             string langPath = Path.Combine(modPath, "Language", "Russian");
@@ -100,7 +95,7 @@ namespace TWGSRussifier
             }
 
             yield return "Обновление плакатов...";
-            UpdatePosters(modPath);
+            PosterService.Apply(modPath);
 
 #if DEBUG
             if (ConfigManager.IsDevModeEnabled())
@@ -114,76 +109,16 @@ namespace TWGSRussifier
             API.Logger.Info("Mod resources loaded.");
         }
 
-        private void UpdatePosters(string modPath)
+        /// <summary>Owner choice Q1 = false only (DependencyCheck.InactiveWithoutCyrillicPlus): textures and sounds
+        /// without texts. The loading captions are English, because Cyrillic cannot be drawn in this case.</summary>
+        private IEnumerator OnAssetsLoadedResourcesOnly()
         {
-            string postersPath = Path.Combine(modPath, "PosterFiles");
-            if (!Directory.Exists(postersPath))
+            yield return 1;
+            yield return "Loading the Russifier's textures and sounds...";
+            foreach (string step in ResourceService.LoadAndApply(AssetLoader.GetModPath(this)))
             {
-                API.Logger.Warning($"Poster folder not found: {postersPath}. Posters are not translated.");
-                return;
+                API.Logger.Info(step);
             }
-
-            API.Logger.Info("Updating posters...");
-            PosterObject[] allPosters = Resources.FindObjectsOfTypeAll<PosterObject>();
-            TMP_FontAsset[] allFonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
-            foreach (PosterObject poster in allPosters)
-            {
-                string posterDataPath = Path.Combine(postersPath, poster.name, "PosterData.json");
-                if (File.Exists(posterDataPath))
-                {
-                    try
-                    {
-                        PosterTextTable? posterData = JsonUtility.FromJson<PosterTextTable>(File.ReadAllText(posterDataPath));
-                        
-                        if (posterData != null)
-                        {
-                            for (int i = 0; i < Math.Min(posterData.items.Count, poster.textData.Length); i++)
-                            {
-                                var sourceData = poster.textData[i];
-                                var modifiedData = posterData.items[i];
-                                
-                                sourceData.textKey = modifiedData.textKey;
-                                sourceData.position = new IntVector2(modifiedData.position.x, modifiedData.position.z);
-                                sourceData.size = new IntVector2(modifiedData.size.x, modifiedData.size.z);
-                                sourceData.fontSize = modifiedData.fontSize;
-                                sourceData.color = modifiedData.color;
-
-                                if (!string.IsNullOrEmpty(modifiedData.fontName))
-                                {
-                                    TMP_FontAsset? font = PosterFonts.Resolve(modifiedData.fontName, allFonts);
-                                    if (font != null)
-                                    {
-                                        sourceData.font = font;
-                                    }
-                                    else
-                                    {
-                                        // Fallback (for example CyrillicPlus older than 1.3 cannot bake the font).
-                                        TMP_FontAsset? fallback = PosterFonts.Resolve(modifiedData.fallbackFontName, allFonts);
-                                        if (fallback != null)
-                                        {
-                                            sourceData.font = fallback;
-                                            if (modifiedData.fallbackFontSize > 0) sourceData.fontSize = modifiedData.fallbackFontSize;
-                                        }
-                                        API.Logger.Warning($"Poster {poster.name}: font '{modifiedData.fontName}' not available, " +
-                                            (fallback != null ? $"using the fallback '{fallback.name}'." : "keeping the poster's own font."));
-                                    }
-                                }
-                            }
-
-                            API.Logger.Info($"Poster {poster.name} updated.");
-                        }
-                        else
-                        {
-                            API.Logger.Warning($"Poster {poster.name}: {posterDataPath} holds no data.");
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        API.Logger.Error($"Poster {poster.name} could not be updated from {posterDataPath}.", ex);
-                    }
-                }
-            }
-            API.Logger.Info("Posters updated.");
         }
 
         void OnDestroy()

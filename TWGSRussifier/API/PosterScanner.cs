@@ -86,29 +86,31 @@ namespace TWGSRussifier.API
 
         private static void ExportPosterData(PosterObject poster, string outputPath)
         {
-            PosterTextTable posterTable = new PosterTextTable();
+            // The same shape PosterService reads, now with style and alignment (1.5.5 exported neither).
+            var posterTable = new PosterFileData { Items = new System.Collections.Generic.List<PosterItemData>() };
 
             if (poster.textData != null && poster.textData.Length > 0)
             {
                 foreach (var textData in poster.textData)
                 {
-                    PosterTextData exportData = new PosterTextData
+                    posterTable.Items.Add(new PosterItemData
                     {
-                        textKey = textData.textKey,
-                        position = new IntVector2(textData.position.x, textData.position.z),
-                        size = new IntVector2(textData.size.x, textData.size.z),
-                        fontSize = textData.fontSize,
-                        color = textData.color
-                    };
-
-                    posterTable.items.Add(exportData);
+                        TextKey = textData.textKey,
+                        Position = new PosterVector { X = textData.position.x, Z = textData.position.z },
+                        Size = new PosterVector { X = textData.size.x, Z = textData.size.z },
+                        FontSize = textData.fontSize,
+                        Color = new PosterColor { R = textData.color.r, G = textData.color.g, B = textData.color.b, A = textData.color.a },
+                        Style = (int)textData.style,
+                        Alignment = (int)textData.alignment,
+                    });
                 }
             }
 
-            string json = JsonUtility.ToJson(posterTable, true);
+            string json = Newtonsoft.Json.JsonConvert.SerializeObject(posterTable, Newtonsoft.Json.Formatting.Indented,
+                new Newtonsoft.Json.JsonSerializerSettings { NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore });
             File.WriteAllText(outputPath, json);
 
-            Logger.ForceInfo($"  wrote {outputPath} ({posterTable.items.Count} text items)");
+            Logger.ForceInfo($"  wrote {outputPath} ({posterTable.Items.Count} text items)");
         }
 
         private static void LogPosterDetails(PosterObject poster)

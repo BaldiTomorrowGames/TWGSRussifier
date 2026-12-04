@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore;
@@ -19,10 +18,6 @@ namespace TWGSRussifier.API
     /// </summary>
     internal static class PosterFonts
     {
-        private const string GeneratedPrefix = "CyrillicPlus:";
-        private const string CyrillicApiType = "CyrillicPlus.CyrillicAPI, CyrillicPlus";
-        private const string EmbeddedFontPrefix = "CyrillicPlus.Embeds.Font.";
-
         // Latin letters, punctuation and Cyrillic: everything a poster text may hold.
         private static readonly string Characters = BuildCharacters();
 
@@ -30,7 +25,7 @@ namespace TWGSRussifier.API
 
         public static bool IsGenerated(string fontName)
         {
-            return fontName.StartsWith(GeneratedPrefix, StringComparison.Ordinal);
+            return PosterFontName.IsGenerated(fontName);
         }
 
         public static TMP_FontAsset? Resolve(string fontName, TMP_FontAsset[] gameFonts)
@@ -47,28 +42,27 @@ namespace TWGSRussifier.API
             TMP_FontAsset? font = null;
             try
             {
-                string[] parts = fontName.Split(new[] { ':' });
                 GlyphRenderMode renderMode = GlyphRenderMode.RASTER_HINTED;
-                if (parts.Length < 3 || parts.Length > 4 || !int.TryParse(parts[2], out int pointSize) || pointSize < 6 || pointSize > 72 ||
-                    (parts.Length == 4 && !Enum.TryParse(parts[3], out renderMode)))
+                if (!PosterFontName.TryParseGenerated(fontName, out string fontPart, out int pointSize, out string? modePart, out string? problem) ||
+                    (modePart != null && !Enum.TryParse(modePart, out renderMode)))
                 {
-                    Logger.Warning($"Invalid poster font name '{fontName}'. Expected CyrillicPlus:<font>:<size>[:<render mode, for example RASTER>].");
+                    Logger.Warning($"Invalid poster font name '{fontName}': {problem ?? "unknown render mode '" + modePart + "'."}");
                 }
                 else
                 {
-                    Type? api = Type.GetType(CyrillicApiType, false);
-                    MethodInfo? getFont = api?.GetMethod("GetFont", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
-                    Font? source = getFont?.Invoke(null, new object[] { EmbeddedFontPrefix + parts[1] }) as Font;
+                    // The only CyrillicPlus call of the mod, through the bridge (null when CyrillicPlus is missing, older
+                    // than 1.3 or its API changed; the bridge has logged why once).
+                    Font? source = CyrillicPlusBridge.GetEmbeddedFont(fontPart);
                     if (source == null)
                     {
-                        Logger.Warning($"CyrillicPlus 1.3+ did not provide the font '{parts[1]}' for '{fontName}' (CyrillicPlus missing or older than 1.3?).");
+                        Logger.Info($"Poster font '{fontName}': CyrillicPlus does not provide '{fontPart}' (state {CyrillicPlusBridge.State}); the fallback font is used.");
                     }
                     else
                     {
                         font = TMP_FontAsset.CreateFontAsset(source, pointSize, 2, renderMode, 512, 512, AtlasPopulationMode.Dynamic, true);
                         if (font != null)
                         {
-                            font.name = "TWGS_" + parts[1] + "_" + pointSize + "_" + renderMode;
+                            font.name = "TWGS_" + fontPart + "_" + pointSize + "_" + renderMode;
                             font.hideFlags = HideFlags.HideAndDontSave;
                             font.TryAddCharacters(Characters);
                             if (font.atlasTexture != null) font.atlasTexture.filterMode = FilterMode.Point;
