@@ -21,5 +21,19 @@ namespace TWGSRussifier.Tables
                 AutoSizeMin = 8f,
                 AutoSizeMax = 32f
             });
+
+        /// <summary>
+        /// Picnic Panic and Campfire Frenzy: the perfect-bonus line on the results board (MinigameBase.AwardPerfectBonus,
+        /// key Mgm_Base_Perfect, "ИДЕАЛЬНАЯ ИГРА! +250 ОТМ"; 250 is the prefabs' perfectBonus in 0.14.7). The line fills its
+        /// 340-unit box, and centred at the game's position (0, -76) its last letter touches the dark inner edge of the
+        /// board's right frame (steps 11 and 12, 960x720: 8 px of dark gap on the left, 0 px on the right). The box is
+        /// moved 2 units to the left, which gives equal gaps of about 4 px (owner's choice, 2026-12-04). Applied when the
+        /// bonus is awarded, so the win and lose lines that the game writes into the same box keep the game's position.
+        /// </summary>
+        public static readonly BindingTable PerfectBonus = new BindingTable("perfect-bonus",
+            new BindingEntry("ResultsCanvas/ChalkBoard/PerfectBonus")
+            {
+                AnchoredPosition = new Vector2(-2f, -76f)
+            });
     }
 }

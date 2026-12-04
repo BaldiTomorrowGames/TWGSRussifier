@@ -177,6 +177,20 @@ namespace TWGSRussifier.Patches
             }
         }
 
+        /// <summary>
+        /// Picnic Panic and Campfire Frenzy (both call MinigameBase.AwardPerfectBonus, once per game, before ShowResults):
+        /// the perfect-bonus box, after the game has switched it on and written the line. Not per frame.
+        /// </summary>
+        [HarmonyPatch(typeof(MinigameBase), nameof(MinigameBase.AwardPerfectBonus))]
+        private static class MinigameBaseAwardPerfectBonus
+        {
+            [HarmonyPostfix]
+            private static void Postfix(MinigameBase __instance)
+            {
+                BindingService.Apply(__instance, MinigameTables.PerfectBonus);
+            }
+        }
+
         private static readonly FieldInfo? TeleporterObjectsField = AccessTools.Field(typeof(TeleporterRoomFunction), "teleporterObjects");
         private static readonly FieldInfo? TeleporterLabelField = AccessTools.Field(typeof(TeleporterRoomFunction), "label");
 
