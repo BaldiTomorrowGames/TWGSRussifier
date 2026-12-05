@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -84,6 +85,16 @@ namespace TWGSRussifier.API
                 if (clip == null)
                 {
                     Note($"Audio file {rel} could not be loaded; the game's sound stays.");
+                    continue;
+                }
+
+                // A readable file whose content the audio decoder cannot read still gives a clip, with no samples
+                // (AssetLoader.AudioClipFromFile throws only when the file request fails). Only the clip's own getters
+                // are asked: GetData fails for valid 32-bit integer WAVs, which must keep working.
+                if (clip.samples <= 0 || clip.length <= 0f)
+                {
+                    Note($"Audio file {rel} decoded to an empty clip ({clip.samples} samples, {clip.length.ToString("0.00", CultureInfo.InvariantCulture)} s); the game's sound stays.");
+                    UnityEngine.Object.Destroy(clip);
                     continue;
                 }
 
