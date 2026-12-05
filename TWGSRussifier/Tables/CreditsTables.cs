@@ -1,4 +1,5 @@
 using TWGSRussifier.API;
+using UnityEngine;
 
 namespace TWGSRussifier.Tables
 {
@@ -34,8 +35,19 @@ namespace TWGSRussifier.Tables
         public static readonly BindingTable Screen3 = new BindingTable("credits-3",
             new BindingEntry("Text") { Key = "TWGS_Credits_ToolsText" });
 
+        /// <summary>
+        /// The sound-library list is seven lines in Russian (each "Библиотеки звуковых эффектов" line carries its name on
+        /// the next line, so that every line fits a 4:3 screen, 480 units). Centred where the game has it, (0, 0), its
+        /// last line would touch the trademark text under it (about 5 units); it is moved 40 units up, which leaves 40
+        /// units to the top of the screen and about 35 to the trademark text (English: four lines, 37 units).
+        /// </summary>
         public static readonly BindingTable Screen3_5 = new BindingTable("credits-3.5",
-            new BindingEntry("Text") { Key = "TWGS_Credits_SoundsFromText" },
+            new BindingEntry("Text")
+            {
+                Key = "TWGS_Credits_SoundsFromText",
+                KnownAnchoredPosition = new Vector2(0f, 0f),
+                AnchoredShift = new Vector2(0f, 40f)
+            },
             new BindingEntry("TrademarkText") { Key = "TWGS_Credits_WarnerDisclaimerText" });
 
         public static readonly BindingTable Screen3_75 = new BindingTable("credits-3.75",
