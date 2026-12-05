@@ -11,7 +11,9 @@ namespace TWGSRussifier.Tables
     ///
     /// "Text" and "Congrats" are baked prefab text with no game key. The game writes only the separate number texts
     /// (<c>Score/Score</c> and <c>Score/Rank</c>); the Russian sentence puts the rank in the middle ("Твой рекорд на N
-    /// месте!"), so the rank number is moved onto the placeholder of the sentence.
+    /// месте!"), so the rank number is moved onto the placeholder of the sentence: first to this fixed position (used
+    /// as it is when the placeholder cannot be measured), then, after the game has written the rank, onto the
+    /// placeholder's measured position by <see cref="EndlessRankLayout"/> (postfix of the same method).
     /// </summary>
     internal static class EndlessTables
     {

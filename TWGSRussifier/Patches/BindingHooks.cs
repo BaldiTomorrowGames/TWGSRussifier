@@ -118,6 +118,13 @@ namespace TWGSRussifier.Patches
             {
                 BindingService.Apply(__instance, EndlessTables.Score);
             }
+
+            /// <summary>After the game has written the rank: the rank onto its placeholder in the sentence.</summary>
+            [HarmonyPostfix]
+            private static void Postfix(EndlessGameManager __instance)
+            {
+                if (__instance != null) EndlessRankLayout.Place(__instance.transform);
+            }
         }
 
         /// <summary>
