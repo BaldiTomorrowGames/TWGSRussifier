@@ -86,6 +86,8 @@ namespace TWGSRussifier
                 API.Logger.Error("Input names: applying the patches failed; input names and the control mapper stay English.", e);
             }
             Patches.BindingHooks.RegisterSceneTables();
+            // Cyrillic letters that touch the next one get one font pixel of room (step 18), in CyrillicPlus's run-time fonts.
+            LetterSpacing.Register(this);
 
             if (russianQueued)
             {
