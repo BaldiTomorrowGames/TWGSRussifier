@@ -25,12 +25,13 @@ namespace TWGSRussifier.API
         public static readonly bool InactiveWithoutCyrillicPlus = true;
 
         /// <summary>
-        /// Q2. Language of the "CyrillicPlus older than 1.3" page. false (default): English only, which every version
-        /// can draw. true: Russian (key TWGS_Warning_CyrillicPlusOld), which CyrillicPlus 1.2.1 can draw on this screen
-        /// (it bakes Cyrillic into COMIC_* fonts on the Warnings scene load and the page uses COMIC_24_Pro), falling
-        /// back to the English text when the key is missing.
+        /// Q2. Language of the "CyrillicPlus older than 1.3" page. true (owner, 2026-12-05: the whole page Russian, like
+        /// its header and footer): Russian (key TWGS_Warning_CyrillicPlusOld), which CyrillicPlus 1.2.1 can draw on
+        /// this screen (it bakes Cyrillic into COMIC_* fonts on the Warnings scene load and the page uses COMIC_24_Pro),
+        /// falling back to the English text when the key is missing. false: English only, which every version can draw.
+        /// The page for a missing CyrillicPlus is always English (nothing can draw Cyrillic then).
         /// </summary>
-        public static readonly bool OldCyrillicPlusPageInRussian = false;
+        public static readonly bool OldCyrillicPlusPageInRussian = true;
 
         // ---- English page texts (shown when no translation can be drawn or none is in the table). ----
 
