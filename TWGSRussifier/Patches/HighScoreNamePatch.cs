@@ -1,3 +1,4 @@
+using System.Reflection;
 using HarmonyLib;
 using TMPro;
 using TWGSRussifier.API;
@@ -15,8 +16,7 @@ namespace TWGSRussifier.Patches
     [HarmonyPatch(typeof(MinigameHighScoreTable), nameof(MinigameHighScoreTable.UpdateScores))]
     internal static class HighScoreNamePatch
     {
-        private static readonly AccessTools.FieldRef<MinigameHighScoreTable, TMP_Text[]>? NameTexts =
-            AccessTools.FieldRefAccess<MinigameHighScoreTable, TMP_Text[]>("nameTmp");
+        private static readonly AccessTools.FieldRef<MinigameHighScoreTable, TMP_Text[]>? NameTexts = FindNameTexts();
 
         private static bool _warned;
 
@@ -49,6 +49,16 @@ namespace TWGSRussifier.Patches
                     names[i].text = display;
                 }
             }
+        }
+
+        // Looked up by reflection first: the generic accessor throws when the field is missing, and that would
+        // surface inside the game's own UpdateScores after a game update instead of the one warning below.
+        private static AccessTools.FieldRef<MinigameHighScoreTable, TMP_Text[]>? FindNameTexts()
+        {
+            FieldInfo field = typeof(MinigameHighScoreTable).GetField("nameTmp",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (field == null || field.FieldType != typeof(TMP_Text[])) return null;
+            return AccessTools.FieldRefAccess<MinigameHighScoreTable, TMP_Text[]>(field);
         }
 
         private static void WarnOnce(string message)
