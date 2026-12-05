@@ -23,6 +23,16 @@ namespace TWGSRussifier.Tables
             });
 
         /// <summary>
+        /// Every field trip (Picnic Panic, Campfire Frenzy and their tutorials): the start button of the title board.
+        /// The game keys it with But_Start, which the endless map overview and the elevator button share; there the
+        /// "!" already stands apart from the last letter. On the boards' smooth font it touches the letter, so the
+        /// board gets its own key with a 1 px gap before the "!" (owner's choice of 2026-12-05, like the tip posters),
+        /// and the other screens keep But_Start as it is.
+        /// </summary>
+        public static readonly BindingTable Title = new BindingTable("minigame-title",
+            new BindingEntry("GameCanvas/Overlay/Title/Start") { Key = "TWGS_Minigame_Start" });
+
+        /// <summary>
         /// Picnic Panic and Campfire Frenzy: the perfect-bonus line on the results board (MinigameBase.AwardPerfectBonus,
         /// key Mgm_Base_Perfect, "ИДЕАЛЬНАЯ ИГРА! +250 ОТМ"; 250 is the prefabs' perfectBonus in 0.14.7). The line fills its
         /// 340-unit box, and centred at the game's position (0, -76) its last letter touches the dark inner edge of the

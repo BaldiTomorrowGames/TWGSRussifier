@@ -185,6 +185,20 @@ namespace TWGSRussifier.Patches
         }
 
         /// <summary>
+        /// Every field trip: once per start, when MinigameBase.Initialize has switched the title board on (or left it off
+        /// when the title is skipped; a sleeping text then translates with the new key when it is first shown).
+        /// </summary>
+        [HarmonyPatch(typeof(MinigameBase), nameof(MinigameBase.Initialize))]
+        private static class MinigameBaseInitialize
+        {
+            [HarmonyPostfix]
+            private static void Postfix(MinigameBase __instance)
+            {
+                BindingService.Apply(__instance, MinigameTables.Title);
+            }
+        }
+
+        /// <summary>
         /// Picnic Panic and Campfire Frenzy (both call MinigameBase.AwardPerfectBonus, once per game, before ShowResults):
         /// the perfect-bonus box, after the game has switched it on and written the line. Not per frame.
         /// </summary>
