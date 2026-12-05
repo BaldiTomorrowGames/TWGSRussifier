@@ -88,6 +88,10 @@ namespace TWGSRussifier.API
         public TextAlignmentOptions? Alignment { get; set; }
         public bool? WordWrapping { get; set; }
 
+        /// <summary>TextMeshPro line spacing, set to this fixed value (never added to the current one), so applying the
+        /// table again leaves it unchanged.</summary>
+        public float? LineSpacing { get; set; }
+
         /// <summary>When both are set, the text auto-sizes between these font sizes (for texts the game writes from code
         /// whose Russian form may be longer than the box).</summary>
         public float? AutoSizeMin { get; set; }
@@ -96,6 +100,7 @@ namespace TWGSRussifier.API
         public bool HasAutoSize => AutoSizeMin.HasValue && AutoSizeMax.HasValue;
         public bool HasRect => AnchoredPosition.HasValue || AnchoredShift.HasValue || KnownAnchoredPosition.HasValue
                                || SizeDelta.HasValue || OffsetMin.HasValue || OffsetMax.HasValue;
-        public bool HasText => Key != null || FontSize.HasValue || Alignment.HasValue || WordWrapping.HasValue || AutoSizeMin.HasValue || AutoSizeMax.HasValue;
+        public bool HasText => Key != null || FontSize.HasValue || Alignment.HasValue || WordWrapping.HasValue || LineSpacing.HasValue
+                               || AutoSizeMin.HasValue || AutoSizeMax.HasValue;
     }
 }

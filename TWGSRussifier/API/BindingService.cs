@@ -134,6 +134,7 @@ namespace TWGSRussifier.API
             if (entry.FontSize.HasValue) text.fontSize = entry.FontSize.Value;
             if (entry.Alignment.HasValue) text.alignment = entry.Alignment.Value;
             if (entry.WordWrapping.HasValue) text.enableWordWrapping = entry.WordWrapping.Value;
+            if (entry.LineSpacing.HasValue) text.lineSpacing = entry.LineSpacing.Value;
             if (entry.HasAutoSize)
             {
                 text.enableAutoSizing = true;
