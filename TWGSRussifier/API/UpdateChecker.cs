@@ -1,98 +1,101 @@
 using System;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Networking;
 
 namespace TWGSRussifier.API
 {
+    /// <summary>
+    /// The mod's update check. Behaviour as in 1.5.5 (owner decision 3): the same source (GitHub "latest release" of
+    /// the mod's repository), the same moment (the first time the main menu is shown in a game session) and the same
+    /// message in the menu (TWGS_Menu_UpdateAvailable, a click opens the GameBanana updates page).
+    /// The code runs as a coroutine on the plugin object with UnityWebRequest: nothing blocks the main thread, the
+    /// result is handled on the main thread, the request gives up after <see cref="TimeoutSeconds"/> seconds, and a
+    /// failure is one warning line.
+    /// Only the test harness can turn the network request off (environment variable
+    /// <see cref="UpdateCheckLogic.DisableEnvironmentVariable"/>); there is no player-visible switch.
+    /// </summary>
     public static class UpdateChecker
     {
         private const string RepoOwner = "BaldiTomorrowGames";
         private const string RepoName = "TWGSRussifier";
-        private const string UpdateUrl = "https://gamebanana.com/mods/updates/597541"; 
+        private const string ReleasesPageUrl = "https://gamebanana.com/mods/updates/597541";
+        private const string UserAgent = "TWGSRussifierUpdateChecker/1.0";
+        public const int TimeoutSeconds = 10;
 
-        public static bool IsUpdateAvailable { get; private set; } = false;
+        private static readonly string LatestReleaseUrl = "https://api.github.com/repos/" + RepoOwner + "/" + RepoName + "/releases/latest";
+
+        private enum State { NotStarted, Running, Finished }
+
+        private static State _state = State.NotStarted;
+
+        public static bool IsUpdateAvailable { get; private set; }
         public static string LatestVersionString { get; private set; } = string.Empty;
-        public static string CurrentVersionString { get; private set; } = RussifierTemp.ModVersion;
+        public static string CurrentVersionString => RussifierTemp.ModVersion;
+
+        /// <summary>Raised on the main thread when a check has finished (whatever its outcome).</summary>
+        public static event Action? Finished;
 
         public static string GetReleasesPageUrl()
         {
-            return UpdateUrl;
+            return ReleasesPageUrl;
         }
 
-        public static async Task CheckForUpdates()
+        /// <summary>Starts the check the first time it is called in a game session; later calls do nothing.
+        /// <paramref name="host"/> runs the coroutine: the plugin object, which survives scene loads.</summary>
+        public static void StartOnce(MonoBehaviour host)
         {
-            IsUpdateAvailable = false; 
-            LatestVersionString = string.Empty;
-            CurrentVersionString = RussifierTemp.ModVersion;
+            if (_state != State.NotStarted) return;
 
-            try
+            string? environmentValue = Environment.GetEnvironmentVariable(UpdateCheckLogic.DisableEnvironmentVariable);
+            if (!UpdateCheckLogic.IsEnabled(environmentValue, out string reason))
             {
-                using (HttpClient client = new HttpClient())
+                _state = State.Finished;
+                Logger.ForceInfo("Update check skipped: " + reason + ".");
+                return;
+            }
+
+            _state = State.Running;
+            host.StartCoroutine(Run());
+        }
+
+        private static IEnumerator Run()
+        {
+            using (UnityWebRequest request = UnityWebRequest.Get(LatestReleaseUrl))
+            {
+                request.timeout = TimeoutSeconds;
+                request.SetRequestHeader("User-Agent", UserAgent);
+
+                yield return request.SendWebRequest();
+
+                if (request.result != UnityWebRequest.Result.Success)
                 {
-                    client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("TWGSRussifierUpdateChecker", "1.0"));
-                    
-                    string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
-                    HttpResponseMessage response = await client.GetAsync(url);
-
-                    if (response.IsSuccessStatusCode)
+                    // Expected when the computer is offline or GitHub limits the rate: the menu then simply shows no notice.
+                    long status = request.result == UnityWebRequest.Result.ProtocolError ? request.responseCode : 0;
+                    Logger.Warning(UpdateCheckLogic.FailureLine(LatestReleaseUrl, status, request.error, TimeoutSeconds));
+                }
+                else
+                {
+                    UpdateCheckResult result = UpdateCheckLogic.Evaluate(request.downloadHandler.text, CurrentVersionString, LatestReleaseUrl);
+                    switch (result.Outcome)
                     {
-                        string jsonResponse = await response.Content.ReadAsStringAsync();
-                        
-                        Regex tagRegex = new Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                        Match match = tagRegex.Match(jsonResponse);
-                        
-                        if (match.Success && match.Groups.Count >= 2)
-                        {
-                            string latestVersionTag = match.Groups[1].Value;
-                            
-                            if (!string.IsNullOrEmpty(latestVersionTag))
-                            {
-                              //  Logger.Info($"Последняя версия на GitHub ({RepoOwner}/{RepoName}): {latestVersionTag}");
-                                Version currentModVersion = new Version(CurrentVersionString);
-                                string sanitizedLatestVersion = latestVersionTag.StartsWith("v") ? latestVersionTag.Substring(1) : latestVersionTag;
-                                
-                                try
-                                {
-                                    Version latestGitHubVersion = new Version(sanitizedLatestVersion);
-
-                                    if (latestGitHubVersion > currentModVersion)
-                                    {
-                                        Logger.Warning($"Доступна новая версия мода: {latestVersionTag}! Текущая версия: v{CurrentVersionString}");
-                                        IsUpdateAvailable = true;
-                                        LatestVersionString = latestVersionTag;
-                                    }
-                                    else
-                                    {
-                                        Logger.Info("Установлена последняя версия мода.");
-                                    }
-                                }
-                                catch (Exception)
-                                {
-                                  //  Logger.Error($"Ошибка при сравнении версий: {ex.Message}");
-                                }
-                            }
-                            else
-                            {
-                              //  Logger.Error("Получен пустой тег версии из ответа GitHub API.");
-                            }
-                        }
-                        else
-                        {
-                           // Logger.Error("Не удалось найти тег версии в ответе GitHub API.");
-                        }
-                    }
-                    else
-                    {
-                       // Logger.Error($"Ошибка при запросе к GitHub API ({RepoOwner}/{RepoName}): {response.StatusCode} - {await response.Content.ReadAsStringAsync()}");
+                        case UpdateCheckOutcome.UpdateAvailable:
+                            IsUpdateAvailable = true;
+                            LatestVersionString = result.LatestTag;
+                            Logger.Warning(result.LogLine);
+                            break;
+                        case UpdateCheckOutcome.UpToDate:
+                            Logger.Info(result.LogLine);
+                            break;
+                        default:
+                            Logger.Warning(result.LogLine);
+                            break;
                     }
                 }
             }
-            catch (Exception)
-            {
-                // Logger.Error($"Исключение при проверке обновлений: {ex.Message}\n{ex.StackTrace}");
-            }
+
+            _state = State.Finished;
+            Finished?.Invoke();
         }
     }
-} 
+}

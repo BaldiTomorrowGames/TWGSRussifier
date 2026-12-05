@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <!-- The one place of the mod's version: BepInPlugin, the update check and the main-menu label read it. -->
+    <Version>1.6.0</Version>
+    <!-- netstandard2.0: the game's Mono (Unity 2020.3) lacks part of the 2.1 API (string.Split(char) threw at run time). -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
     <Nullable>enable</Nullable>
     <OutputPath>Build\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -11,16 +15,23 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Update="@(Reference)">
-      <Private>false</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Reference Include="..\Dependencies\*.dll">
+    <Reference Include="$(DependenciesDir)*.dll">
       <Private>False</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- Writes the version above into a constant (PluginVersion.Value), because attribute arguments must be constants. -->
+  <Target Name="GeneratePluginVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <PluginVersionFile>$(IntermediateOutputPath)PluginVersion.g.cs</PluginVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(PluginVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// Generated from the csproj Version property. Do not edit.;namespace TWGSRussifier { internal static class PluginVersion { public const string Value = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(PluginVersionFile)" />
+      <FileWrites Include="$(PluginVersionFile)" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="RemoveDependencies" AfterTargets="Build">
     <ItemGroup>

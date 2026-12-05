@@ -1,15 +1,10 @@
-﻿using UnityEngine;
-using System.IO;
-using BepInEx;
-
-namespace TWGSRussifier.API
+﻿namespace TWGSRussifier.API
 {
     public static class RussifierTemp
     {
         public const string ModGUID = "twgs.plus.russifier";
         public const string ModName = "Baldi's Basics Plus Russifier";
-        public const string ModVersion = "1.5.5";
-
-        public static string PostersFile = "PosterSettings.json";
+        // From the csproj <Version> (generated PluginVersion.g.cs); change the version there only.
+        public const string ModVersion = PluginVersion.Value;
     }
 }

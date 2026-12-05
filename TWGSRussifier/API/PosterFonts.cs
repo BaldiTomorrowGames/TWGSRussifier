@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore;
@@ -10,27 +9,23 @@ using UnityEngine.TextCore.LowLevel;
 namespace TWGSRussifier.API
 {
     /// <summary>
-    /// Шрифты для текста плакатов (поле fontName в PosterData.json).
-    /// Обычное имя (COMIC_18_Pro) - шрифт игры. Имя вида "CyrillicPlus:ComicSansBold:15" или
-    /// "CyrillicPlus:ComicSansBold:15:RASTER" - шрифт, запечённый сразу в нужном размере из TTF, который хранит
-    /// CyrillicPlus 1.3+ (ComicSans, ComicSansBold, LiberationSans, SansSerif); последняя часть - режим растеризации
-    /// (по умолчанию RASTER_HINTED). В игре жирный шрифт есть только в 24-м размере, а при уменьшении растровый
-    /// шрифт заплывает; запечённый в своём размере остаётся чётким.
+    /// Fonts for poster texts (the fontName field of PosterData.json).
+    /// A plain name (COMIC_18_Pro) is a game font. A name like "CyrillicPlus:ComicSansBold:15" or
+    /// "CyrillicPlus:ComicSansBold:15:RASTER" is a font baked at exactly that size from a TTF that CyrillicPlus 1.3+
+    /// carries (ComicSans, ComicSansBold, LiberationSans, SansSerif); the last part is the render mode
+    /// (default RASTER_HINTED). The game has its bold font only at size 24, and a raster font blurs when it is
+    /// scaled down; a font baked at its own size stays crisp.
     /// </summary>
     internal static class PosterFonts
     {
-        private const string GeneratedPrefix = "CyrillicPlus:";
-        private const string CyrillicApiType = "CyrillicPlus.CyrillicAPI, CyrillicPlus";
-        private const string EmbeddedFontPrefix = "CyrillicPlus.Embeds.Font.";
-
-        // Латиница, знаки и кириллица: всё, что может встретиться в надписи.
+        // Latin letters, punctuation and Cyrillic: everything a poster text may hold.
         private static readonly string Characters = BuildCharacters();
 
         private static readonly Dictionary<string, TMP_FontAsset?> generated = new Dictionary<string, TMP_FontAsset?>();
 
         public static bool IsGenerated(string fontName)
         {
-            return fontName.StartsWith(GeneratedPrefix, StringComparison.Ordinal);
+            return PosterFontName.IsGenerated(fontName);
         }
 
         public static TMP_FontAsset? Resolve(string fontName, TMP_FontAsset[] gameFonts)
@@ -47,40 +42,43 @@ namespace TWGSRussifier.API
             TMP_FontAsset? font = null;
             try
             {
-                string[] parts = fontName.Split(new[] { ':' });
                 GlyphRenderMode renderMode = GlyphRenderMode.RASTER_HINTED;
-                if (parts.Length < 3 || parts.Length > 4 || !int.TryParse(parts[2], out int pointSize) || pointSize < 6 || pointSize > 72 ||
-                    (parts.Length == 4 && !Enum.TryParse(parts[3], out renderMode)))
+                if (!PosterFontName.TryParseGenerated(fontName, out string fontPart, out int pointSize, out string? modePart, out string? problem) ||
+                    (modePart != null && !Enum.TryParse(modePart, out renderMode)))
                 {
-                    Logger.Warning($"Неверное имя шрифта '{fontName}'. Ожидается CyrillicPlus:<шрифт>:<размер>[:<режим, например RASTER>].");
+                    Logger.Warning($"Invalid poster font name '{fontName}': {problem ?? "unknown render mode '" + modePart + "'."}");
                 }
                 else
                 {
-                    Type? api = Type.GetType(CyrillicApiType, false);
-                    MethodInfo? getFont = api?.GetMethod("GetFont", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
-                    Font? source = getFont?.Invoke(null, new object[] { EmbeddedFontPrefix + parts[1] }) as Font;
+                    // The only CyrillicPlus call of the mod, through the bridge (null when CyrillicPlus is missing, older
+                    // than 1.3 or its API changed; the bridge has logged why once).
+                    Font? source = CyrillicPlusBridge.GetEmbeddedFont(fontPart);
                     if (source == null)
                     {
-                        Logger.Warning($"CyrillicPlus 1.3+ не дал шрифт '{parts[1]}' для '{fontName}'.");
+                        Logger.Info($"Poster font '{fontName}': CyrillicPlus does not provide '{fontPart}' (state {CyrillicPlusBridge.State}); the fallback font is used.");
                     }
                     else
                     {
                         font = TMP_FontAsset.CreateFontAsset(source, pointSize, 2, renderMode, 512, 512, AtlasPopulationMode.Dynamic, true);
                         if (font != null)
                         {
-                            font.name = "TWGS_" + parts[1] + "_" + pointSize + "_" + renderMode;
+                            font.name = "TWGS_" + fontPart + "_" + pointSize + "_" + renderMode;
                             font.hideFlags = HideFlags.HideAndDontSave;
                             font.TryAddCharacters(Characters);
                             if (font.atlasTexture != null) font.atlasTexture.filterMode = FilterMode.Point;
                             SnapToPixels(font);
-                            Logger.Info($"Создан шрифт {font.name} для плакатов.");
+                            Logger.Info($"Poster font {font.name} created.");
+                        }
+                        else
+                        {
+                            Logger.Warning($"TextMeshPro could not create the poster font '{fontName}'.");
                         }
                     }
                 }
             }
             catch (Exception e)
             {
-                Logger.Warning($"Не удалось создать шрифт '{fontName}': {e.Message}");
+                Logger.Error($"Poster font '{fontName}' could not be created.", e);
                 font = null;
             }
 
@@ -89,9 +87,9 @@ namespace TWGSRussifier.API
         }
 
         /// <summary>
-        /// Растровый шрифт рисуется точка в точку, только если размеры и отступы букв - целые пиксели. Растеризатор
-        /// отдаёт их дробными, и тогда буква выходит на пиксель выше, ниже или вытянутой (так "д" получалась на
-        /// пиксель выше соседних, а "Б" - на пиксель ниже строки). Размер берётся из рисунка буквы в атласе.
+        /// A raster font is drawn pixel for pixel only when glyph sizes and bearings are whole pixels. The rasterizer
+        /// returns fractions, and then a letter ends up a pixel higher, lower or stretched (this is how "д" sat a pixel
+        /// above its neighbours and "Б" a pixel below the line). The size is taken from the glyph's image in the atlas.
         /// </summary>
         private static void SnapToPixels(TMP_FontAsset font)
         {
@@ -102,9 +100,9 @@ namespace TWGSRussifier.API
                 int top = Mathf.RoundToInt(metrics.horizontalBearingY);
                 int bottom = top - Mathf.RoundToInt(metrics.height);
                 int extraRows = top - bottom - glyph.glyphRect.height;
-                // Шрифт называет высоту на пиксель-другой больше, чем высота рисунка буквы. Лишнее обычно сверху
-                // (буква по рисунку упирается в строку или в свой нижний выносной элемент). Исключение - буква, чей
-                // названный низ лишь чуть ниже строки ("Б"): её рисунок стоит на строке, лишнее снизу.
+                // The font reports a height a pixel or two larger than the glyph's image. The extra rows are usually
+                // at the top (the image rests on the baseline or on its own descender). The exception is a glyph whose
+                // reported bottom is only slightly below the baseline ("Б"): its image stands on the line, the extra is below.
                 if (extraRows > 0 && !(bottom < 0 && bottom >= -extraRows))
                 {
                     top -= extraRows;
