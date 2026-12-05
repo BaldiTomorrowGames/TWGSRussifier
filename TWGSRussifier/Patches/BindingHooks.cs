@@ -185,16 +185,19 @@ namespace TWGSRussifier.Patches
         }
 
         /// <summary>
-        /// Every field trip: once per start, when MinigameBase.Initialize has switched the title board on (or left it off
-        /// when the title is skipped; a sleeping text then translates with the new key when it is first shown).
+        /// Every field trip: once per start, right before MinigameBase.Initialize. The instance was created in the same
+        /// call (MinigameBaseRoomFunction.StartMinigame), and Initialize ends with GlobalCam.FadeIn, which draws the menu
+        /// at once and fades that picture in: so the title board gets its key and every text of the minigame its
+        /// translation here, before that picture (step 18; before, the fade showed "Start! Scores Quit" in English).
         /// </summary>
         [HarmonyPatch(typeof(MinigameBase), nameof(MinigameBase.Initialize))]
         private static class MinigameBaseInitialize
         {
-            [HarmonyPostfix]
-            private static void Postfix(MinigameBase __instance)
+            [HarmonyPrefix]
+            private static void Prefix(MinigameBase __instance)
             {
                 BindingService.Apply(__instance, MinigameTables.Title);
+                FreshTexts.TranslateNow(__instance, "Field trip " + (__instance != null ? __instance.name : "?"));
             }
         }
 

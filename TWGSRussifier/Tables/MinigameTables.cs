@@ -30,7 +30,12 @@ namespace TWGSRussifier.Tables
         /// and the other screens keep But_Start as it is.
         /// </summary>
         public static readonly BindingTable Title = new BindingTable("minigame-title",
-            new BindingEntry("GameCanvas/Overlay/Title/Start") { Key = "TWGS_Minigame_Start" });
+            new BindingEntry("GameCanvas/Overlay/Title/Start") { Key = "TWGS_Minigame_Start" })
+        {
+            // Applied before MinigameBase.Initialize, whose FadeIn draws the board at once (step 18): the text is written
+            // at bind time as well, not only when the localizer starts.
+            TranslateAtBind = true
+        };
 
         /// <summary>
         /// Picnic Panic and Campfire Frenzy: the perfect-bonus line on the results board (MinigameBase.AwardPerfectBonus,
