@@ -109,7 +109,11 @@ namespace TWGSRussifier.API
                 }
                 else
                 {
-                    Logger.Error($"Localization folder not found: {langPath}. The game stays in English.");
+                    // Only the texts depend on this folder: the Russian patch set is already applied, and the mod's
+                    // textures, sounds and poster layouts are still loaded from the rest of the data folder.
+                    Logger.Error($"Localization folder not found: {langPath}. The texts stay English; the mod's textures, " +
+                                 "sounds and poster layouts are still applied. Reinstall the mod's data folder " +
+                                 "(BALDI_Data\\StreamingAssets\\Modded\\twgs.plus.russifier) from the release archive.");
                 }
             }
 
